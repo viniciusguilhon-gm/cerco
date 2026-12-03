@@ -118,8 +118,11 @@ function aplicarTile([i, s, team, hp, max]) {
   if (s) J.built.set(i, { s, team, hp, max }); else J.built.delete(i);
   if (J.fis) J.fis.mudou(i);
 }
+// campos fixos: o servidor só manda quando mudam (ou a cada 2 s); sem eles no pacote, vale o último recebido
+const FIXOS_SNAP = ['C', 'As', 'Of', 'ce', 'meta', 'Rc', 'cofre', 'prox'];
 function receberSnap(m) {
   m.rt = performance.now();
+  const ant = J.ultimo; for (const k of FIXOS_SNAP) if (m[k] === undefined) m[k] = ant && ant[k] !== undefined ? ant[k] : (k === 'meta' || k === 'prox' || k === 'cofre' ? (k === 'cofre' ? [0, 0] : k === 'prox' ? ['', 0] : 0) : []);
   // relógio do servidor: a internet entrega os retratos em ritmo irregular; o movimento segue o tempo
   // de jogo de cada retrato (tm), não a hora de chegada. relOff = menor atraso visto (vai se ajustando devagar).
   if (m.tm != null) {

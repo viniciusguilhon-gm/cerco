@@ -287,20 +287,27 @@ function onSocial(c, m) {
 }
 
 // ---------------- WebSocket mínimo (sem bibliotecas) ----------------
+const CAUDA_ZIP = Buffer.from([0, 0, 0xff, 0xff]);
 function aceitarWS(req, sock) {
   const key = req.headers['sec-websocket-key'];
   if (!key) { sock.destroy(); return; }
   const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n\r\n');
+  // compressão (permessage-deflate): o navegador oferece e já descomprime sozinho. O retrato do jogo (~2,5 KB,
+  // 30 vezes por segundo para cada jogador) fica ~2,5x menor: menos upload no PC que hospeda, menos travada.
+  const ext = String(req.headers['sec-websocket-extensions'] || ''), zip = /permessage-deflate/i.test(ext);
+  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n' +
+    (zip ? 'Sec-WebSocket-Extensions: permessage-deflate; server_no_context_takeover; client_no_context_takeover\r\n' : '') + '\r\n');
   sock.setNoDelay(true);
   const c = {
-    nick: null, pl: null, sala: null, aberto: true, buf: Buffer.alloc(0),
+    nick: null, pl: null, sala: null, aberto: true, buf: Buffer.alloc(0), zip,
     send(str) {
       if (!this.aberto) return;
-      const d = Buffer.from(str); let h;
-      if (d.length < 126) h = Buffer.from([0x81, d.length]);
-      else if (d.length < 65536) { h = Buffer.alloc(4); h[0] = 0x81; h[1] = 126; h.writeUInt16BE(d.length, 2); }
-      else { h = Buffer.alloc(10); h[0] = 0x81; h[1] = 127; h.writeBigUInt64BE(BigInt(d.length), 2); }
+      let d = Buffer.from(str), b0 = 0x81;
+      if (zip && d.length > 160) { const z = zlib.deflateRawSync(d, { level: 3, finishFlush: zlib.constants.Z_SYNC_FLUSH }); d = z.subarray(0, z.length - 4); b0 = 0xC1; }
+      let h;
+      if (d.length < 126) h = Buffer.from([b0, d.length]);
+      else if (d.length < 65536) { h = Buffer.alloc(4); h[0] = b0; h[1] = 126; h.writeUInt16BE(d.length, 2); }
+      else { h = Buffer.alloc(10); h[0] = b0; h[1] = 127; h.writeBigUInt64BE(BigInt(d.length), 2); }
       try { sock.write(Buffer.concat([h, d])); } catch (e) { }
     },
   };
@@ -314,7 +321,7 @@ function aceitarWS(req, sock) {
     c.visto = Date.now();
     c.buf = Buffer.concat([c.buf, ch]);
     while (c.buf.length >= 2) {
-      const op = c.buf[0] & 15, masked = c.buf[1] & 128;
+      const op = c.buf[0] & 15, masked = c.buf[1] & 128, rsv1 = c.buf[0] & 0x40;
       let len = c.buf[1] & 127, off = 2;
       if (len === 126) { if (c.buf.length < 4) return; len = c.buf.readUInt16BE(2); off = 4; }
       else if (len === 127) { if (c.buf.length < 10) return; len = Number(c.buf.readBigUInt64BE(2)); off = 10; }
@@ -327,7 +334,7 @@ function aceitarWS(req, sock) {
       if (op === 8) { fechar(); return; }
       if (op === 10) { if (c.pingEm) { const r = Date.now() - c.pingEm; c.rtt = c.rtt ? c.rtt * 0.6 + r * 0.4 : r; c.pingEm = 0; } continue; } // pong: mede o ping
       if (op === 9) { try { sock.write(Buffer.concat([Buffer.from([0x8A, pl.length]), pl])); } catch (e) { } continue; }
-      if (op === 1) { let m; try { m = JSON.parse(pl.toString('utf8')); } catch (e) { continue; } try { onMsg(c, m); } catch (e) { console.log('Erro:', e.stack); } }
+      if (op === 1) { let m; try { const txt = rsv1 ? zlib.inflateRawSync(Buffer.concat([pl, CAUDA_ZIP]), { finishFlush: zlib.constants.Z_SYNC_FLUSH }) : pl; m = JSON.parse(txt.toString('utf8')); } catch (e) { continue; } try { onMsg(c, m); } catch (e) { console.log('Erro:', e.stack); } }
     }
   });
   sock.on('close', fechar); sock.on('error', fechar);

@@ -630,6 +630,10 @@ M3.criarBoneco = function (id, team, cls, look) {
     throwPeso: 0, ultArremesso: -9,
     ...ac, ...eq, coque,
   };
+  // pecinhas presas nos ossos (gola, zíper, bolsos, cinto, cabelo, corrente…): ~40 por boneco, cada uma uma chamada
+  // de desenho e outra de sombra. Sombra só do corpo; e longe (> 30 m) elas saem da camada da câmera (ver animarBoneco).
+  b.detalhes = [];
+  modelo.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; for (let q = o; q; q = q.parent) if (q === holder) return; o.castShadow = false; b.detalhes.push(o); });
   return b;
 };
 // arma na mão: na pose de T a mão direita aponta para -x
@@ -1147,7 +1151,12 @@ M3.animarBoneco = function (b, p, dt, agora, ehEu, alturaChao) {
   // LOD de animação: perto (= combate / colegas) atualiza todo quadro; só longe de verdade pula 1
   // (antes 2–4× além de 30 m → movimento “cortado” ao olhar amigo/inimigo)
   let passoAnim = 1; const cam = window.W3 && W3.camera;
-  if (cam && !ehEu) { const d2 = (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2; passoAnim = d2 > 14400 ? 2 : 1; }
+  if (cam && !ehEu) {
+    const d2 = (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2; passoAnim = d2 > 14400 ? 2 : 1;
+    // longe: detalhes pequenos da roupa somem (camada 1 = a câmera não desenha); o corpo e a arma continuam
+    const longe = d2 > 900;
+    if (b.detalhes && b.longe !== longe) { b.longe = longe; for (const o of b.detalhes) o.layers.set(longe ? 1 : 0); }
+  }
   b.mixDt = (b.mixDt || 0) + dt; b.mixN = ((b.mixN || 0) + 1) % passoAnim;
   if (b.mixN === 0) {
     b.mixer.update(b.mixDt); b.mixDt = 0;

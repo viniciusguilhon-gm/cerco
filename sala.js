@@ -18,6 +18,7 @@ function novoMundo() {
     built: [], membros: {}, bots: [], tempo: 0, historico: [], criado: Date.now(), ultimo: Date.now() };
 }
 
+const FIXOS = ['C', 'As', 'Of', 'ce', 'meta', 'Rc', 'cofre', 'prox'];
 class Sala {
   constructor(srv, codigo, dados) {
     this.srv = srv; this.codigo = codigo;
@@ -119,6 +120,7 @@ class Sala {
     p.sel = 0; p.invSujo = true;
   }
   colocarNaPartida(p) {
+    this.mandarTudo = true; // quem entra recebe os campos fixos no próximo pacote
     if (p.naPartida || this.estado !== 'jogo') return;
     p.naPartida = true;
     const m = this.mundo.membros[p.nick.toLowerCase()];
@@ -1645,12 +1647,18 @@ class Sala {
       Of: [0, 1].map(tm => [this.mundo.melh[tm].oficina || 0, this.sabotada[tm] > t ? 1 : 0]),
       fx: this.fxs, tc: this.tcs,
     };
+    // campos que quase nunca mudam (lista de caixas, assaltos, oficinas, cela, meta, recompensas): só vão no pacote
+    // quando mudam, a cada 2 s e logo depois que alguém entra. O navegador guarda o último valor. Só a lista de
+    // caixas era ~1/3 de cada pacote.
+    const tudo = this.nSnap % 60 === 0 || this.mandarTudo; this.mandarTudo = false;
+    if (!this.fixos) this.fixos = {};
+    for (const k of FIXOS) { const v = JSON.stringify(base[k]); if (!tudo && this.fixos[k] === v) delete base[k]; else this.fixos[k] = v; }
     if (this.nSnap % 10 === 0) base.pl = lista.map(p => [p.id, p.stats.abates, p.stats.mortes, Math.floor(p.stats.roubado), p.stats.depositado, p.stats.cabeca]);
     const corpo = JSON.stringify(base).slice(1);
     for (const p of lista) {
       if (p.bot || !p.ws) continue;
       const s = p.inv[p.sel], a = s && S.ARMAS[s.id];
-      const eu = { sta: Math.round(p.est), sel: p.sel, pente: a ? s.p : -1, mun: a ? S.contar(p.inv, a.mun) : 0, adr: p.adren > t ? +(p.adren - t).toFixed(1) : 0,
+      const eu = { sta: Math.round(p.est), sel: p.sel, ping: Math.round(p.ws.rtt || 0), pente: a ? s.p : -1, mun: a ? S.contar(p.inv, a.mun) : 0, adr: p.adren > t ? +(p.adren - t).toFixed(1) : 0,
         melh: this.mundo.melh[p.team], carga: p.carga ? 1 : 0, rec: p.recarga ? +(p.recarga.fim - t).toFixed(1) : 0, cura: p.curando ? [+(p.curando.fim - t).toFixed(1), p.curando.dur] : 0,
         renasce: p.vivo ? 0 : +(p.renasceEm - t).toFixed(1), torre: p.ctlTorreta || 0, acao: p.acao ? p.acao.k : null, base: this.dentroDaBase(p) ? 1 : 0, ab: p.abrindo ? p.abrindo.tipo : null, assento: p.assento,
         est: p.estado || '', estT: p.estado === 'caido' ? Math.ceil(p.fimSangue - t) : p.estado === 'cela' ? Math.ceil(p.fimCela - t) : p.estado === 'preso' ? Math.ceil(12 - p.semGuarda) : 0, porQuem: p.estado === 'caido' ? ((this.jogadores.get(p.derrubadoPor) || {}).nick || '') : '' };

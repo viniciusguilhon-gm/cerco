@@ -688,7 +688,11 @@ function laco(agora) {
       const euB = bonecos.get(J.meuId); if (euB && euB.real) { euB.squash = Math.min(1, 0.6 + pouso / 400); euB.landPeso = 1; if (euB.acts && euB.acts.land) { euB.acts.land.reset().play(); euB.acts.land.peso = 1; } }
     }
     if (pred.correndo && pred.est < 30 && performance.now() > respiraEm) { respiraEm = performance.now() + 650; J.som('respira', 1); }
-    const ax = me[1] + pred.vx * 0.09, ay = me[2] + pred.vy * 0.09, err = Math.hypot(ax - pred.x, ay - pred.y);
+    // onde o servidor vai estar quando receber o que você já fez: posição do pacote + velocidade x (ping de ida e volta +
+    // idade do pacote). Com 0,09 s fixo, quem jogava pelo link (ping 120–250 ms) era puxado para trás andando.
+    const idade = J.ultimo && J.ultimo.rt ? (performance.now() - J.ultimo.rt) : 0;
+    const lead = Math.max(0.05, Math.min(0.4, ((J.eu && J.eu.ping) || 60) / 1000 + idade / 1000 + 0.017));
+    const ax = me[1] + pred.vx * lead, ay = me[2] + pred.vy * lead, err = Math.hypot(ax - pred.x, ay - pred.y);
     if (err > 22) { const k = Math.min(1, dt * ((inp.mx || inp.my) ? 1.6 : 5)); pred.x += (ax - pred.x) * k; pred.y += (ay - pred.y) * k; }
     if (pred.chao && me[3] > 2) pred.z = me[3];
   } else if (!vivo || estado) pred = null;

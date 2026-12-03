@@ -979,7 +979,7 @@ function telhadoDuasAguas(cx, cz, w, d, alt, mTelha, kParede, incl = 0.68) { // 
   const mo = materialDe(kParede).clone(); mo.transparent = true; mo.side = T3.DoubleSide;
   const grupo = new T3.Group();
   const corpoT = new T3.Group(); corpoT.add(telha);
-  for (const s of [-1, 1]) { const o = new T3.Mesh(tri, mo); o.position.x = s * (L / 2 - 0.3); o.castShadow = true; corpoT.add(o); }
+  { const a = tri.clone(), b = tri.clone(); a.translate(-(L / 2 - 0.3), 0, 0); b.translate(L / 2 - 0.3, 0, 0); const o = new T3.Mesh(T3.BufferGeometryUtils.mergeGeometries([a, b]), mo); o.castShadow = false; corpoT.add(o); }
   if (!aoLongoX) corpoT.rotation.y = Math.PI / 2;
   corpoT.position.y = alt + 0.02; grupo.add(corpoT);
   // forro (por baixo, visto de dentro)
@@ -1367,6 +1367,39 @@ function construirEntorno() {
 }
 // modelos Kenney (CC0) da cidade: prédios em volta, árvores, postes, placas…
 const modelos = {};
+// Objetos de foto (Poly Haven) vêm com detalhe de cinema: o hidrante tem 86 mil triângulos, cada arbusto 27 mil,
+// o galão 20 mil. Repetidos pela cidade, só eles passavam de 1 milhão por quadro. Simplifica uma vez ao carregar:
+// junta os vértices que caem na mesma "célula" de uma grade (celulas por lado do objeto), sem misturar regiões
+// diferentes da textura (a emenda da textura continua no lugar). No tamanho em que aparecem, não se nota a diferença.
+function triangulos(g) { return (g.index ? g.index.count : g.attributes.position.count) / 3; }
+function decimar(g, celulas) {
+  const pos = g.attributes.position, uv = g.attributes.uv, idx = g.index ? g.index.array : null, n = pos.count;
+  if (!g.boundingBox) g.computeBoundingBox();
+  const bb = g.boundingBox, tam = Math.max(bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z) || 1, cel = tam / celulas;
+  const mapa = new Map(), novo = new Int32Array(n), P = [], U = [], soma = [];
+  for (let i = 0; i < n; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    let k = Math.floor((x - bb.min.x) / cel) + ',' + Math.floor((y - bb.min.y) / cel) + ',' + Math.floor((z - bb.min.z) / cel);
+    if (uv) k += '|' + Math.floor(uv.getX(i) * 12) + ',' + Math.floor(uv.getY(i) * 12);
+    let j = mapa.get(k);
+    if (j === undefined) { j = P.length / 3; mapa.set(k, j); P.push(x, y, z); if (uv) U.push(uv.getX(i), uv.getY(i)); soma.push(1); }
+    else { P[j * 3] += x; P[j * 3 + 1] += y; P[j * 3 + 2] += z; soma[j]++; }
+    novo[i] = j;
+  }
+  for (let j = 0; j < soma.length; j++) { P[j * 3] /= soma[j]; P[j * 3 + 1] /= soma[j]; P[j * 3 + 2] /= soma[j]; }
+  const I = [], vistos = new Set(), nt = idx ? idx.length : n;
+  for (let t = 0; t < nt; t += 3) {
+    const a = novo[idx ? idx[t] : t], b = novo[idx ? idx[t + 1] : t + 1], c = novo[idx ? idx[t + 2] : t + 2];
+    if (a === b || b === c || a === c) continue;
+    const ch = a < b ? (a < c ? a + ',' + (b < c ? b + ',' + c : c + ',' + b) : c + ',' + a + ',' + b) : (b < c ? b + ',' + (a < c ? a + ',' + c : c + ',' + a) : c + ',' + b + ',' + a);
+    if (vistos.has(ch)) continue; vistos.add(ch); I.push(a, b, c);
+  }
+  const r = new T3.BufferGeometry();
+  r.setAttribute('position', new T3.Float32BufferAttribute(P, 3));
+  if (uv) r.setAttribute('uv', new T3.Float32BufferAttribute(U, 2));
+  r.setIndex(I); r.computeVertexNormals(); r.computeBoundingSphere(); r.computeBoundingBox();
+  return r;
+}
 function carregarModelos() {
   const lista = {
     commercial: ['building-skyscraper-a', 'building-skyscraper-b', 'building-skyscraper-c', 'building-skyscraper-d', 'building-a', 'building-b', 'building-c', 'building-d', 'building-e', 'building-g', 'building-h', 'detail-awning', 'detail-parasol-a'],
@@ -1383,7 +1416,10 @@ function carregarModelos() {
     ['caixaMadeira', 'wooden_crate_01'], ['galao', 'metal_jerrycan'], ['caixaMedica', 'medical_box'],
     ['bancoMod', 'modular_street_seating'],
   ])
-    prom.push(loader.loadAsync(`modelos/real/${id}/${id}.gltf`).then(g => { modelos[n] = g.scene; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); }).catch(() => {}));
+    prom.push(loader.loadAsync(`modelos/real/${id}/${id}.gltf`).then(g => {
+      // o arquivo do hidrante traz duas versões lado a lado (nova e "aged"): ficava hidrante duplo em cada ponto
+      const extras = []; g.scene.traverse(o => { if (o !== g.scene && /_aged/i.test(o.name)) extras.push(o); }); for (const o of extras) if (o.parent) o.parent.remove(o);
+      modelos[n] = g.scene; g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (triangulos(o.geometry) > 3000) o.geometry = decimar(o.geometry, 26); } }); }).catch(() => {}));
   return Promise.all(prom).then(() => {
     for (const tp of TIPOS_ARV) for (let v = 0; v < 2; v++) { const a = arvoreTipo(tp); a.userData.alt = new T3.Box3().setFromObject(a).getSize(new T3.Vector3()).y; modelos['arv_' + tp + v] = a; }
     modelos['tree-large'] = modelos.arv_carvalho0; modelos['tree-small'] = modelos.arv_mangueira0;
@@ -1535,6 +1571,17 @@ function montarCidade() {
 }
 // junta tudo o que é parado (prédios, carros estacionados, postes, enfeites) em poucos blocos por material e região:
 // o PC desenha dezenas de peças por quadro em vez de mais de mil
+// materiais iguais criados separadamente (mesma cor, mesma textura…) viram um só: cada material diferente era um
+// bloco a mais na junção (havia ~260 cópias idênticas). Materiais "vivos" (que mudam à noite, somem, têm shader
+// próprio) ficam de fora.
+const MAT_UNICO = new Map();
+function materialUnico(m) {
+  if (!m || m.transparent || m.onBeforeCompile !== T3.Material.prototype.onBeforeCompile || m.userData.max != null || noturnos.includes(m)) return m;
+  const c = x => (x && x.isColor ? x.getHexString() : x && x.uuid ? x.uuid : x == null ? '' : typeof x === 'object' ? JSON.stringify(x) : x);
+  const sig = [m.type, c(m.color), c(m.map), c(m.normalMap), c(m.roughnessMap), c(m.emissive), c(m.emissiveMap), m.emissiveIntensity, m.roughness, m.metalness, m.vertexColors, m.side, m.alphaTest, m.envMapIntensity, m.flatShading, c(m.normalScale), m.clearcoat, m.sheen, m.transmission].join('|');
+  const ja = MAT_UNICO.get(sig); if (ja) return ja;
+  MAT_UNICO.set(sig, m); return m;
+}
 function mesclarNovos(ini) {
   const lista = scene.children.slice(ini), grupos = new Map(), tmp = new T3.Vector3();
   for (const raiz of lista) {
@@ -1550,8 +1597,9 @@ function mesclarNovos(ini) {
       const g = o.geometry, attrs = Object.keys(g.attributes).sort().join(',');
       o.getWorldPosition(tmp);
       const fora = tmp.x < -2 || tmp.z < -2 || tmp.x > AX + 2 || tmp.z > AZ + 2;
-      const k = o.material.uuid + '|' + attrs + '|' + (g.index ? 1 : 0) + '|' + Math.floor(tmp.x / 40) + ',' + Math.floor(tmp.z / 40) + '|' + o.castShadow;
-      let e = grupos.get(k); if (!e) { e = { mat: o.material, geos: [], fora, sombra: o.castShadow }; grupos.set(k, e); }
+      const mat = materialUnico(o.material);
+      const k = mat.uuid + '|' + attrs + '|' + (g.index ? 1 : 0) + '|' + Math.floor(tmp.x / 60) + ',' + Math.floor(tmp.z / 60) + '|' + o.castShadow;
+      let e = grupos.get(k); if (!e) { e = { mat, geos: [], fora, sombra: o.castShadow }; grupos.set(k, e); }
       const gc = g.clone(); gc.applyMatrix4(o.matrixWorld); e.geos.push(gc);
     }
     scene.remove(raiz);
