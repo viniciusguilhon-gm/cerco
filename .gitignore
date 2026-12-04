@@ -12,3 +12,9 @@ ferramentas/cloudflared.exe
 *.log
 Thumbs.db
 .DS_Store
+
+# Client ID do login Google (cada um cria o seu, veja docs/LOGIN-GOOGLE.md)
+google-client-id.txt
+
+# cópias originais das texturas/modelos antes de otimizar (ferramentas/otimizar-assets.js)
+assets-originais/

@@ -3,6 +3,7 @@
 // Rodar: node server.js   (ou 2 cliques no JOGAR.bat)
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 const S = require('./public/shared.js');
+require('./public/cofre.js'); // cofre de skins, capas e avatares (completa o S)
 const { Sala, fisicaPronta } = require('./sala.js');
 
 const PORTA = +process.env.PORTA || +process.env.PORT || 3000;
@@ -67,12 +68,21 @@ function perfil(nick) {
   if (!p.amigos) p.amigos = []; if (!p.pedidos) p.pedidos = [];
   if (!p.id) { p.id = novoIdAmigo(); perfisSujo = true; }
   if (!p.visual) p.visual = S.visualAleatorio(k.length * 97 + k.charCodeAt(0));
+  for (const c of ['assist', 'levantou', 'depositado', 'depositos']) if (typeof p[c] !== 'number') { p[c] = 0; perfisSujo = true; }
+  if (!p.pv) p.pv = S.validarPerfilVisual({ avatar: S.AVATARES[(k.charCodeAt(0) || 0) % 4].id }, statsDe(p));
   checarMissoes(p); return p;
+}
+// números que liberam itens do cofre, capas e avatares
+function statsDe(p) { return { nivel: S.nivelDe(p.xp).nivel, abates: p.abates || 0, vitorias: p.vitorias || 0, depositado: p.depositado || 0, levantou: p.levantou || 0, assist: p.assist || 0 }; }
+// estatísticas que aparecem no perfil (o seu e o dos amigos)
+function estatisticas(p) {
+  return { partidas: p.partidas || 0, vitorias: p.vitorias || 0, abates: p.abates || 0, mortes: p.mortes || 0, assist: p.assist || 0, levantou: p.levantou || 0,
+    depositado: Math.floor(p.depositado || 0), depositos: p.depositos || 0, roubado: Math.floor(p.roubado || 0), kd: Math.round((p.abates || 0) / Math.max(1, p.mortes || 0) * 100) / 100 };
 }
 function resumoPerfil(p) {
   checarMissoes(p);
   const nv = S.nivelDe(p.xp);
-  return { visual: p.visual, nick: p.nick, id: p.id, xp: p.xp, abates: p.abates, mortes: p.mortes, roubado: Math.floor(p.roubado), vitorias: p.vitorias, partidas: p.partidas, ...nv, titulo: S.tituloDe(nv.nivel),
+  return { visual: p.visual, nick: p.nick, id: p.id, xp: p.xp, ...estatisticas(p), ...nv, titulo: S.tituloDe(nv.nivel), pv: p.pv, google: p.google ? { email: p.googleEmail || '' } : null, googleAtivo: !!googleClientId(),
     missoes: p.missoes.lista.map(m => { const d = MISSOES.find(x => x.id === m.id); return { prog: Math.floor(m.prog), feito: m.feito, txt: d.txt, alvo: d.alvo, xp: d.xp }; }) };
 }
 function ranking() {
@@ -102,6 +112,9 @@ const srv = {
   contarMorte(p) { p.prof.mortes++; perfisSujo = true; },
   contarAbate(p) { p.prof.abates++; perfisSujo = true; },
   contarRoubo(p, v) { p.prof.roubado += v; perfisSujo = true; },
+  contarAssist(p) { if (!p.prof) return; p.prof.assist = (p.prof.assist || 0) + 1; perfisSujo = true; },
+  contarLevantar(p) { if (!p.prof) return; p.prof.levantou = (p.prof.levantou || 0) + 1; perfisSujo = true; },
+  contarDeposito(p, v) { if (!p.prof || !(v > 0)) return; p.prof.depositado = (p.prof.depositado || 0) + v; p.prof.depositos = (p.prof.depositos || 0) + 1; perfisSujo = true; },
   fimDeGuerra(p, venceu) { p.prof.partidas++; srv.xp(p, 60); if (venceu) { p.prof.vitorias++; srv.xp(p, 150); srv.missao(p, 'vitoria', 1); } perfisSujo = true; salvarPerfis(); enviarPerfil(p); },
   broadcastSala(sala, o) { const s = JSON.stringify(o); for (const p of sala.jogadores.values()) if (p.ws) p.ws.send(s); },
   salvarSala,
@@ -154,6 +167,9 @@ function onMsg(c, m) {
     if (c.nick) return;
     const nick = String(m.nick || '').replace(/[<>&"'\\]/g, '').trim().slice(0, 16);
     if (nick.length < 2) { enviar(c, { t: 'erro', txt: 'Escolha um apelido com pelo menos 2 letras.' }); return; }
+    // conta ligada a um Google: só entra quem tem a sessão salva por aquele login
+    const pk = perfis[nick.toLowerCase()];
+    if (pk && pk.google && googleClientId() && !sessaoValida(pk, m.sessao)) { enviar(c, { t: 'protegida', nick: pk.nick, txt: `A conta "${pk.nick}" está ligada a uma conta Google. Clique em "Entrar com Google" para entrar.` }); return; }
     // mesmo apelido entrando de novo (internet piscou, recarregou a página): a conexão antiga sai e a nova assume
     for (const o of [...online]) if (o !== c && o.nick && o.nick.toLowerCase() === nick.toLowerCase()) { try { enviar(o, { t: 'outraAba' }); o.fechar && o.fechar(); } catch (e) { } }
     c.nick = nick; c.prof = perfil(nick); c.prof.nick = nick;
@@ -173,8 +189,8 @@ function onMsg(c, m) {
     let sala;
     if (m.t === 'criar') {
       const codigo = novoCodigo(), nome = String(m.nome || '').replace(/[<>&"'\\]/g, '').trim().slice(0, 28) || `Mundo de ${c.nick}`;
-      const cfg = { tam: [2, 3, 4].includes(m.tam) ? m.tam : 3, meta: S.META.includes(m.meta) ? m.meta : 10000, tempo: [0, 20, 40, 60].includes(m.tempo) ? m.tempo : 0,
-        horario: ['ciclo', 'dia', 'tarde', 'noite'].includes(m.horario) ? m.horario : 'ciclo', bots: m.bots !== false, prisao: [3, 5, 10].includes(m.prisao) ? m.prisao : 5, botNivel: S.BOT_NIVEIS[m.botNivel] ? m.botNivel : 'normal', modo: m.modo === 'treino' ? 'treino' : 'guerra' };
+        const cfg = { tam: [1, 2, 3, 4].includes(m.tam) ? m.tam : 3, meta: S.META.includes(m.meta) ? m.meta : 10000, tempo: [0, 20, 40, 60].includes(m.tempo) ? m.tempo : 0,
+          horario: ['ciclo', 'dia', 'tarde', 'noite'].includes(m.horario) ? m.horario : 'ciclo', bots: m.bots !== false, prisao: [3, 5, 10].includes(m.prisao) ? m.prisao : 5, botNivel: S.BOT_NIVEIS[m.botNivel] ? m.botNivel : 'normal', modo: m.modo === 'treino' ? 'treino' : 'guerra' };
       sala = new Sala(srv, codigo, { nome, criador: c.nick, cfg });
       salas.set(codigo, sala); salvarSala(sala);
       console.log(`* ${c.nick} criou o mundo "${nome}" (código ${codigo})`);
@@ -185,7 +201,7 @@ function onMsg(c, m) {
     if (!entrarEmSala(c, sala)) return;
     // o grupo vai junto, no mesmo time
     const g = c.grupo;
-    if (g && g.lider === c) for (const o of g.membros) if (o !== c && !o.sala) { if (entrarEmSala(o, sala, c.pl.team)) enviar(o, { t: 'aviso', txt: `Você entrou com o grupo no mundo "${sala.nome}"` }); }
+    if (g && g.lider === c) for (const o of g.membros) if (o !== c && !o.sala) { if (entrarEmSala(o, sala, c.pl.team)) enviar(o, { t: 'aviso', txt: `Você entrou com o squad no mundo "${sala.nome}"` }); }
     avisarAmigos(c);
     return;
   }
@@ -219,7 +235,7 @@ const conexao = k => [...online].find(o => o.nick && o.nick.toLowerCase() === k)
 function infoJogador(k) {
   const p = perfis[k]; if (!p) return null;
   const o = conexao(k);
-  return { nick: p.nick, id: p.id, nivel: S.nivelDe(p.xp).nivel, visual: p.visual, online: !!o, onde: !o ? 'Offline' : o.sala ? `Jogando em "${o.sala.nome}"` : 'No lobby', codigo: o && o.sala ? o.sala.codigo : null, grupo: o && o.grupo ? o.grupo.membros.length : 0 };
+  return { nick: p.nick, id: p.id, nivel: S.nivelDe(p.xp).nivel, visual: p.visual, pv: p.pv, online: !!o, onde: !o ? 'Offline' : o.sala ? `Jogando em "${o.sala.nome}"` : 'No lobby', codigo: o && o.sala ? o.sala.codigo : null, grupo: o && o.grupo ? o.grupo.membros.length : 0 };
 }
 function enviarSocial(c) {
   if (!c || !c.nick) return;
@@ -240,7 +256,7 @@ function onSocial(c, m) {
   const eu = c.nick.toLowerCase(), p = c.prof; let alvo = String(m.nick || '').trim().toLowerCase();
   const erro = txt => enviar(c, { t: 'erro', txt });
   switch (m.t) {
-    case 'visual': p.visual = S.validarVisual(m.v, S.nivelDe(p.xp).nivel); perfisSujo = true; enviar(c, { t: 'perfil', p: resumoPerfil(p) }); avisarAmigos(c); if (c.sala) c.sala.enviarSala(); return true;
+    case 'visual': p.visual = S.validarCofre(m.v, statsDe(p)); perfisSujo = true; enviar(c, { t: 'perfil', p: resumoPerfil(p) }); avisarAmigos(c); if (c.sala) c.sala.enviarSala(); return true;
     case 'amigoPedir': {
       const achado = acharPerfil(m.nick); if (achado) alvo = achado;
       const q = perfis[alvo];
@@ -261,7 +277,7 @@ function onSocial(c, m) {
     case 'grupoConvidar': {
       const o = conexao(alvo);
       if (!o) { erro('Esse amigo não está online.'); return true; }
-      if (c.grupo && c.grupo.membros.length >= 4) { erro('O grupo já tem 4 pessoas.'); return true; }
+      if (c.grupo && c.grupo.membros.length >= 4) { erro('O squad já tem 4 pessoas.'); return true; }
       if (c.grupo && c.grupo.membros.includes(o)) return true;
       o.convites = (o.convites || []).filter(x => x !== c); o.convites.push(c);
       enviar(o, { t: 'convite', de: c.nick }); enviarSocial(o);
@@ -272,35 +288,131 @@ function onSocial(c, m) {
       if (!l || !l.aberto || m.t === 'grupoRecusar') { enviarSocial(c); return true; }
       if (c.grupo) sairDoGrupo(c);
       let g = l.grupo; if (!g) { g = l.grupo = { lider: l, membros: [l] }; }
-      if (g.membros.length >= 4) { erro('O grupo já está cheio.'); enviarSocial(c); return true; }
+      if (g.membros.length >= 4) { erro('O squad já está cheio.'); enviarSocial(c); return true; }
       g.membros.push(c); c.grupo = g;
-      for (const o of g.membros) { enviarSocial(o); if (o !== c) enviar(o, { t: 'aviso', txt: `🎉 ${c.nick} entrou no grupo` }); }
+      for (const o of g.membros) { enviarSocial(o); if (o !== c) enviar(o, { t: 'aviso', txt: `🎉 ${c.nick} entrou no squad` }); }
       // se o líder já está num mundo, vai junto
       if (g.lider.sala && !c.sala) entrarEmSala(c, g.lider.sala, g.lider.pl && g.lider.pl.team);
       return true;
     }
     case 'grupoSair': sairDoGrupo(c); return true;
-    case 'grupoExpulsar': { const g = c.grupo; if (!g || g.lider !== c) return true; const o = g.membros.find(x => x.nick.toLowerCase() === alvo); if (o && o !== c) { sairDoGrupo(o); enviar(o, { t: 'aviso', txt: 'Você saiu do grupo' }); } return true; }
+    case 'grupoExpulsar': { const g = c.grupo; if (!g || g.lider !== c) return true; const o = g.membros.find(x => x.nick.toLowerCase() === alvo); if (o && o !== c) { sairDoGrupo(o); enviar(o, { t: 'aviso', txt: 'Você saiu do squad' }); } return true; }
     case 'social': enviarSocial(c); return true;
+    case 'salaConvidar': { // chama um amigo online para a sala em que você está
+      const o = conexao(alvo);
+      if (!c.sala) { erro('Entre numa sala primeiro.'); return true; }
+      if (!o) { erro('Esse amigo não está online.'); return true; }
+      if (o.sala === c.sala) { erro(`${o.nick} já está nesta sala.`); return true; }
+      enviar(o, { t: 'conviteSala', de: c.nick, codigo: c.sala.codigo, nome: c.sala.nome });
+      enviar(c, { t: 'aviso', txt: `📨 Convite da sala enviado para ${o.nick}` }); return true;
+    }
+    case 'perfilVisual': p.pv = S.validarPerfilVisual(m.pv, statsDe(p)); perfisSujo = true; enviar(c, { t: 'perfil', p: resumoPerfil(p) }); avisarAmigos(c); return true;
+    case 'verPerfil': {
+      const k = acharPerfil(m.nick) || alvo, q = perfis[k]; if (!q) { erro('Não achei esse jogador.'); return true; }
+      const nv = S.nivelDe(q.xp).nivel, o = conexao(k);
+      enviar(c, { t: 'perfilDe', p: { nick: q.nick, id: q.id, nivel: nv, titulo: S.tituloDe(nv), visual: q.visual, pv: q.pv, ...estatisticas(q), amigo: p.amigos.includes(k), eu: k === eu, online: !!o, google: !!q.google } });
+      return true;
+    }
+    case 'sairConta': if (m.tudo) { p.sessoes = []; perfisSujo = true; } else if (m.sessao) { const h = hashSessao(m.sessao); p.sessoes = (p.sessoes || []).filter(x => x.h !== h); perfisSujo = true; } return true;
   }
   return false;
 }
 
+// ---------------- login com a conta Google (Google Identity Services) ----------------
+// O Client ID fica FORA do código: variável GOOGLE_CLIENT_ID ou o arquivo google-client-id.txt na pasta do jogo.
+// Passo a passo em docs/LOGIN-GOOGLE.md. Sem Client ID, o login por apelido continua como sempre.
+const ARQ_GOOGLE = path.join(__dirname, 'google-client-id.txt');
+function googleClientId() {
+  let id = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+  if (!id) { try { id = fs.readFileSync(ARQ_GOOGLE, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).map(l => l.trim()).find(l => l && !l.startsWith('#')) || ''; } catch (e) { id = ''; } }
+  return /^[\w.-]+\.apps\.googleusercontent\.com$/.test(id) ? id : '';
+}
+let chavesGoogle = { lista: [], ate: 0 };
+async function pegarChavesGoogle(forcar) {
+  if (!forcar && chavesGoogle.ate > Date.now() && chavesGoogle.lista.length) return chavesGoogle.lista;
+  const r = await fetch(process.env.CERCO_GOOGLE_CERTS || 'https://www.googleapis.com/oauth2/v3/certs'); // a variável só serve para teste
+  if (!r.ok) throw new Error('Google não respondeu as chaves (' + r.status + ')');
+  const j = await r.json(), m = /max-age=(\d+)/.exec(r.headers.get('cache-control') || '');
+  chavesGoogle = { lista: j.keys || [], ate: Date.now() + (m ? +m[1] : 3600) * 1000 };
+  return chavesGoogle.lista;
+}
+const b64url = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+// confere o "ID token" (JWT RS256) com as chaves públicas do Google, sem biblioteca nenhuma
+async function verificarTokenGoogle(token) {
+  const cid = googleClientId(); if (!cid) throw new Error('O login com Google ainda não foi configurado neste servidor.');
+  const partes = String(token || '').split('.'); if (partes.length !== 3) throw new Error('Token inválido.');
+  const cab = JSON.parse(b64url(partes[0]).toString('utf8')), dados = JSON.parse(b64url(partes[1]).toString('utf8'));
+  if (cab.alg !== 'RS256') throw new Error('Token com assinatura desconhecida.');
+  let jwk = (await pegarChavesGoogle()).find(k => k.kid === cab.kid);
+  if (!jwk) jwk = (await pegarChavesGoogle(true)).find(k => k.kid === cab.kid); // o Google troca as chaves de tempos em tempos
+  if (!jwk) throw new Error('Chave do Google não encontrada.');
+  const chave = crypto.createPublicKey({ key: jwk, format: 'jwk' });
+  if (!crypto.verify('RSA-SHA256', Buffer.from(partes[0] + '.' + partes[1]), chave, b64url(partes[2]))) throw new Error('Assinatura do Google não confere.');
+  if (!['accounts.google.com', 'https://accounts.google.com'].includes(dados.iss)) throw new Error('Token não veio do Google.');
+  if (dados.aud !== cid) throw new Error('Token feito para outro Client ID.');
+  if (!(dados.exp * 1000 > Date.now() - 60000)) throw new Error('Login expirado. Tente de novo.');
+  if (!dados.sub) throw new Error('Token sem conta.');
+  return dados;
+}
+// sessão salva no navegador depois do login com Google (guardamos só o resumo/hash dela)
+const hashSessao = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+function sessaoValida(p, s) { if (!s || !p.sessoes) return false; const h = hashSessao(s); return p.sessoes.some(x => x.h === h); }
+function novaSessao(p) { const s = crypto.randomBytes(24).toString('base64url'); p.sessoes = (p.sessoes || []).concat({ h: hashSessao(s), em: Date.now() }).slice(-8); perfisSujo = true; return s; }
+const limpaNick = n => String(n || '').replace(/[<>&"'\\#]/g, '').trim().slice(0, 16);
+async function loginGoogle(corpo) {
+  const d = await verificarTokenGoogle(corpo.credential);
+  let k = Object.keys(perfis).find(x => perfis[x].google === d.sub);
+  if (!k) {
+    const nick = limpaNick(corpo.nick);
+    if (!nick) return { novo: true, nome: limpaNick(d.given_name || d.name || '') };
+    if (nick.length < 2) return { erro: 'O apelido precisa ter pelo menos 2 letras.' };
+    k = nick.toLowerCase();
+    if (perfis[k] && perfis[k].google) return { erro: `O apelido "${perfis[k].nick}" já está ligado a outra conta Google. Escolha outro.` };
+    const novo = !perfis[k];
+    const p = perfil(nick); p.google = d.sub; p.googleEmail = d.email || ''; perfisSujo = true;
+    console.log(`* ${p.nick} ${novo ? 'criou a conta' : 'ligou o apelido'} com Google`);
+  }
+  const p = perfis[k]; if (d.email) p.googleEmail = d.email;
+  const sessao = novaSessao(p); salvarPerfis();
+  // quem já está conectado com esse apelido recebe a novidade (aparece no perfil na hora)
+  const o = conexao(k); if (o) enviar(o, { t: 'perfil', p: resumoPerfil(p) });
+  return { ok: true, nick: p.nick, sessao };
+}
+function lerCorpo(req, max) {
+  return new Promise((ok, falha) => { let n = 0; const partes = []; req.on('data', ch => { n += ch.length; if (n > max) { falha(new Error('grande demais')); req.destroy(); } else partes.push(ch); }); req.on('end', () => ok(Buffer.concat(partes).toString('utf8'))); req.on('error', falha); });
+}
+function api(req, res, u) {
+  const json = (cod, o) => { res.writeHead(cod, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+  if (u === '/api/config' && req.method === 'GET') { json(200, { google: googleClientId() }); return; }
+  if (u === '/api/google' && req.method === 'POST') {
+    lerCorpo(req, 16384).then(t => loginGoogle(JSON.parse(t || '{}'))).then(r => json(200, r)).catch(e => json(200, { erro: e.message || 'Não deu para entrar com Google.' }));
+    return;
+  }
+  json(404, { erro: 'não existe' });
+}
+
 // ---------------- WebSocket mínimo (sem bibliotecas) ----------------
+const CAUDA_ZIP = Buffer.from([0, 0, 0xff, 0xff]);
 function aceitarWS(req, sock) {
   const key = req.headers['sec-websocket-key'];
   if (!key) { sock.destroy(); return; }
   const acc = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n\r\n');
+  // compressão (permessage-deflate): o navegador oferece e já descomprime sozinho. O retrato do jogo (~2,5 KB,
+  // 30 vezes por segundo para cada jogador) fica ~2,5x menor: menos upload no PC que hospeda, menos travada.
+  const ext = String(req.headers['sec-websocket-extensions'] || ''), zip = /permessage-deflate/i.test(ext);
+  sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + acc + '\r\n' +
+    (zip ? 'Sec-WebSocket-Extensions: permessage-deflate; server_no_context_takeover; client_no_context_takeover\r\n' : '') + '\r\n');
   sock.setNoDelay(true);
   const c = {
-    nick: null, pl: null, sala: null, aberto: true, buf: Buffer.alloc(0),
+    nick: null, pl: null, sala: null, aberto: true, buf: Buffer.alloc(0), zip,
     send(str) {
       if (!this.aberto) return;
-      const d = Buffer.from(str); let h;
-      if (d.length < 126) h = Buffer.from([0x81, d.length]);
-      else if (d.length < 65536) { h = Buffer.alloc(4); h[0] = 0x81; h[1] = 126; h.writeUInt16BE(d.length, 2); }
-      else { h = Buffer.alloc(10); h[0] = 0x81; h[1] = 127; h.writeBigUInt64BE(BigInt(d.length), 2); }
+      let d = Buffer.from(str), b0 = 0x81;
+      if (zip && d.length > 160) { const z = zlib.deflateRawSync(d, { level: 3, finishFlush: zlib.constants.Z_SYNC_FLUSH }); d = z.subarray(0, z.length - 4); b0 = 0xC1; }
+      let h;
+      if (d.length < 126) h = Buffer.from([b0, d.length]);
+      else if (d.length < 65536) { h = Buffer.alloc(4); h[0] = b0; h[1] = 126; h.writeUInt16BE(d.length, 2); }
+      else { h = Buffer.alloc(10); h[0] = b0; h[1] = 127; h.writeBigUInt64BE(BigInt(d.length), 2); }
       try { sock.write(Buffer.concat([h, d])); } catch (e) { }
     },
   };
@@ -314,7 +426,7 @@ function aceitarWS(req, sock) {
     c.visto = Date.now();
     c.buf = Buffer.concat([c.buf, ch]);
     while (c.buf.length >= 2) {
-      const op = c.buf[0] & 15, masked = c.buf[1] & 128;
+      const op = c.buf[0] & 15, masked = c.buf[1] & 128, rsv1 = c.buf[0] & 0x40;
       let len = c.buf[1] & 127, off = 2;
       if (len === 126) { if (c.buf.length < 4) return; len = c.buf.readUInt16BE(2); off = 4; }
       else if (len === 127) { if (c.buf.length < 10) return; len = Number(c.buf.readBigUInt64BE(2)); off = 10; }
@@ -327,7 +439,7 @@ function aceitarWS(req, sock) {
       if (op === 8) { fechar(); return; }
       if (op === 10) { if (c.pingEm) { const r = Date.now() - c.pingEm; c.rtt = c.rtt ? c.rtt * 0.6 + r * 0.4 : r; c.pingEm = 0; } continue; } // pong: mede o ping
       if (op === 9) { try { sock.write(Buffer.concat([Buffer.from([0x8A, pl.length]), pl])); } catch (e) { } continue; }
-      if (op === 1) { let m; try { m = JSON.parse(pl.toString('utf8')); } catch (e) { continue; } try { onMsg(c, m); } catch (e) { console.log('Erro:', e.stack); } }
+      if (op === 1) { let m; try { const txt = rsv1 ? zlib.inflateRawSync(Buffer.concat([pl, CAUDA_ZIP]), { finishFlush: zlib.constants.Z_SYNC_FLUSH }) : pl; m = JSON.parse(txt.toString('utf8')); } catch (e) { continue; } try { onMsg(c, m); } catch (e) { console.log('Erro:', e.stack); } }
     }
   });
   sock.on('close', fechar); sock.on('error', fechar);
@@ -362,6 +474,7 @@ function aquecerCache() { for (const a of PESADOS) lerArq(path.join(PUB, a), () 
 const servidor = http.createServer((req, res) => {
   let u; try { u = decodeURIComponent((req.url || '/').split('?')[0]); } catch (e) { res.writeHead(400); res.end(); return; }
   if (u === '/saude') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(respostaSaude()); return; }
+  if (u.startsWith('/api/')) { api(req, res, u); return; }
   if (u === '/') u = '/index.html';
   const f = path.normalize(path.join(PUB, u));
   if (!f.startsWith(PUB)) { res.writeHead(403); res.end(); return; }

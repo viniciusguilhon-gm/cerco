@@ -15,7 +15,8 @@ const DT = 1 / 30;
   const corredor = (n, plano = true) => { for (let ty = 20; ty < S.H - 20; ty++) for (let tx = 10; tx < S.W - n - 10; tx++) { let bom = true; for (let k = -2; k <= n + 2 && bom; k++) for (let d = -2; d <= 2 && bom; d++) if (!livre(tx + k, ty + d)) bom = false; if (bom && plano) { const h0 = S.alturaEm(m, tx * T, ty * T); for (let k = 0; k <= n * 4 && bom; k++) for (const dy of [0, 20, 40]) if (Math.abs(S.alturaEm(m, tx * T + k * 10, ty * T + dy) - h0) > 2) { bom = false; break; } } /* plano no caminho todo, não só nas pontas */ if (bom) return [tx, ty]; } return null; };
 
   // 1) correr no plano: mesma velocidade da física antiga
-  { const [tx, ty] = corredor(14); const p = jog(tx * T + 20, ty * T + 20); const q = Object.assign({}, p);
+  // corredor de 18 quadros: correndo 1,5 s (372 px/s) passa de 14
+  { const [tx, ty] = corredor(18); const p = jog(tx * T + 20, ty * T + 20); const q = Object.assign({}, p);
     andar(p, { mx: 1, corre: true }, 1.5); for (let k = 0; k < 45; k++) S.passoJogador(m, q, { mx: 1, corre: true }, DT);
     ok(Math.abs(p.x - q.x) < 8 && Math.abs(p.z) < 1 && p.chao, `[dif ${(p.x - q.x).toFixed(1)} px, z ${p.z.toFixed(2)}] ` + `correr 1,5 s no plano: nova ${((p.x - tx * T - 20) * S.ESC).toFixed(2)} m · antiga ${((q.x - tx * T - 20) * S.ESC).toFixed(2)} m · no chão ${p.chao}`); }
 

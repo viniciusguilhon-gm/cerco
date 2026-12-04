@@ -23,9 +23,9 @@ const corredorEO = (mapa, n = 28) => {
   ok(iguais < 3, `caixas mudam de lugar entre partidas (${iguais}/${a.caixas.length} iguais)`);
   let ruins = 0; for (const c of a.caixas) if (!a.lugarLivreCaixa(Math.floor(c.x / T), Math.floor(c.y / T))) ruins++;
   ok(!ruins, `nenhuma caixa em parede, água ou base (${ruins} ruins)`);
-  // espalhamento: quantas das 4x3 regiões do mapa têm caixa
-  const reg = new Set(a.caixas.map(c => Math.floor(c.x / S.MW * 4) + ',' + Math.floor(c.y / S.MH * 3)));
-  ok(reg.size >= 11, `caixas espalhadas: ${reg.size}/12 regiões do mapa têm caixa (${a.caixas.length} caixas, ${a.caixas.filter(c => c.fora).length} fora da cidade)`);
+  // espalhamento: o loot comum fica no chão (pega com F) e cobre o mapa todo; as caixas são só as especiais
+  const reg = new Set(a.chao.map(l => Math.floor(l.x / S.MW * 4) + ',' + Math.floor(l.y / S.MH * 3)));
+  ok(reg.size >= 11 && a.caixas.length === S.N_CAIXAS && a.caixas.every(c => c.rar === 3 || c.rar === 4), `loot do chão espalhado: ${reg.size}/12 regiões do mapa (${a.chao.length} itens) · ${a.caixas.length} caixas especiais (épicas e lendárias)`);
   // as caixas de dentro das casas ficam juntas de propósito (loot de casa); a distância vale para as de fora
   const m0 = a.mapa, deFora = a.caixas.filter(c => m0.floor[S.I(Math.floor(c.x / T), Math.floor(c.y / T))] !== S.CHAO.CASA);
   let dmin = 1e9; for (const c of deFora) for (const d of deFora) if (c !== d) dmin = Math.min(dmin, Math.hypot(c.x - d.x, c.y - d.y));

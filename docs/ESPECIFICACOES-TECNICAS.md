@@ -252,6 +252,11 @@ A direção realista (mais capim, árvores com folhas) pesa mais; ainda não foi
 Créditos completos em `COMO-JOGAR.md`.
 Fontes grátis leves para novos assets (CC0, GLB 1K, OGG): [ASSETS-GRATIS.md](ASSETS-GRATIS.md).
 
+**Otimização (28/11/2026)** — `node ferramentas/otimizar-assets.js` (Node + ffmpeg, sem baixar nada; originais em `assets-originais/`):
+texturas regravadas (rugosidade e objetos pequenos em 512/256 px), `animacoes.glb` só com as 21 animações usadas,
+`CarConcept.glb` sem as 58 peças escondidas (motor, interior, freios) e com imagens encolhidas.
+**1ª visita de um jogador: 34,2 MB → 11,7 MB** (comprimido). A física (Rapier) começa a baixar ainda no lobby.
+
 ---
 
 ## 6. Requisitos (estimados, não medidos em várias máquinas)

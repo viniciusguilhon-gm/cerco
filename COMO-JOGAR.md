@@ -41,17 +41,18 @@ Ao criar o mundo você escolhe o tamanho dos times, a meta, o tempo, a hora do d
 
 | De onde vem dinheiro | Como |
 |---|---|
-| 📦 Caixas | Segure **E**. Quanto mais longe da sua base, mais alto (morros) e fora da cidade, **mais rara** a arma que pode vir |
+| 🎒 Loot no chão | Armas, munição, kits, coletes, granadas e mais ficam **espalhados pelo mapa e dentro das casas** (inclusive no 2º andar). Chegue perto e aperte **F** para pegar. O anel embaixo mostra a raridade. O que é pego aparece de novo em outro lugar |
+| 🟪🟨 Caixas especiais | Só **épicas (roxas)** e **lendárias (douradas)**: segure **E**. Sempre vem arma da raridade da caixa, munição, proteção nível 2 ou 3, um item tático e dinheiro |
 | ⭐ Caixa lendária | Aparece num lugar perigoso (túnel, morros, estrada do lago). Abrir leva 10 s e **todo mundo fica sabendo**. Vem arma épica/lendária, proteção nível 3, adrenalina e $400 |
-| 🏪 Assaltos | Mercadinhos e farmácias: segure **E** 12 s. O **alarme toca para todos**. $450 a $750. O caixa enche de novo em 3 min |
+| 🏪 Assaltos | Mercadinhos e farmácias: segure **Y** 12 s. O **alarme toca para todos**. $450 a $750. O caixa enche de novo em 3 min |
 | 📦 Carga | Cai num canto do mapa. Leve até o **seu cofre** (fica mais lento carregando): **+$900 no cofre** e $150 para você. Se cair, a carga fica no chão |
 | 🔧 Desmanche | Pare um **carro roubado** (que não é da sua base) dentro do Desmanche e segure **E** 6 s: $500 a $900 |
 | ⛽ Posto e 🔧 Desmanche | **Territórios**: fique dentro sem inimigos até dominar. Cada um paga **$60 a cada 30 s** |
-| 🏭 Oficina da base | Melhoria comprada na loja: rende dinheiro sozinha no cofre. O inimigo pode **sabotar** (8 s segurando E) e ela para por 2 min |
+| 🏭 Oficina da base | Melhoria comprada na loja: rende dinheiro sozinha no cofre. O inimigo pode **sabotar** (8 s segurando Y) e ela para por 2 min |
 | 🎯 Cabeça a prêmio | Quem derruba 3 ou mais seguidos aparece no mapa de todo mundo e vale de $250 a $1000 para quem derrubar ou render |
 | 🚚 Carro-forte · 🏦 Banco · 📦 Pacote | Eventos: exploda o carro-forte, segure o banco 20 s ($2000), pegue o pacote (Fuzil Dourado) |
 | ⛓️ Prender inimigo | Renda, leve até a cela da sua base: +$250 no cofre |
-| 💰 Cofre inimigo | Segure **E** no cofre deles para roubar |
+| 💰 Cofre inimigo | Segure **Y** no cofre deles para roubar |
 
 ⚠️ **Dinheiro na mão não conta**: leve até o seu cofre e segure **E**. Se morrer, 70% do dinheiro cai e **sua mochila inteira fica numa bolsa** no chão. Guarde o que é valioso no **baú do time**.
 
@@ -81,7 +82,7 @@ Compra na loja da base ($1.000, nível 3) ou vem às vezes no pacote aéreo. Com
 - **Engenheiro:** segure **E** perto da torreta do seu time para consertá-la.
 
 ## Render e prisão
-Inimigo com vida zerada fica **caído**. Segure **E** nele para **render**: você pega metade da mochila e do dinheiro, e ele fica algemado. Leve até a **cela da sua base** (dá para pôr no carro) e ele fica preso pelo tempo escolhido no mundo. Os amigos dele podem tirar as algemas ou invadir e **abrir a grade** (segurando E).
+Inimigo com vida zerada fica **caído**. Segure **Y** nele para **render**: você pega metade da mochila e do dinheiro, e ele fica algemado. Leve até a **cela da sua base** (dá para pôr no carro) e ele fica preso pelo tempo escolhido no mundo. Os amigos dele podem tirar as algemas ou invadir e **abrir a grade** (segurando E).
 
 ## O mapa
 - **Bases nas pontas do mapa**, bem longe uma da outra, encostadas no anel de estradas (portão dos fundos sai direto nele).
@@ -97,13 +98,15 @@ Inimigo com vida zerada fica **caído**. Segure **E** nele para **render**: voc�
 | Tecla | O que faz |
 |---|---|
 | W A S D | andar |
-| Shift | correr |
+| Shift | liga a corrida (aperte de novo para voltar a andar) |
 | C (segurar; ou liga/desliga nas configurações) | agachar (correndo: **desliza**, e dá para pular do carrinho) |
 | Espaço | pular (no carro: freio de mão) |
 | Clique / botão direito | atirar ou usar o item / mirar |
 | 1 a 6 ou rodinha | trocar item |
 | R · H | recarregar · curar |
-| E | abrir baú/bolsa/loja (segurando: caixa, cofre, pacote, assalto, carga, render, vender carro) |
+| F | pegar loot do chão · entrar e sair do carro |
+| E | ajudar e abrir: abrir baú/bolsa/loja, trancar portão (segurando: caixa, depositar no seu cofre, pacote, carga, levantar amigo, tirar algemas, abrir a cela, vender carro) |
+| Y | atacar (segurando): roubar o cofre inimigo, arrombar o baú inimigo, render inimigo caído, assaltar loja, sabotar oficina |
 | F · G | entrar/sair do carro · buzina |
 | B · Q | construir · trocar parede/porta/mureta |
 | V | 1ª / 3ª pessoa |

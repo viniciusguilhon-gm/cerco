@@ -11,180 +11,255 @@
 
 <!-- entrada -->
 <div id="login" class="tela on">
-  <div class="centro">
+  <div class="loginFundo"><i></i><i></i><i></i></div>
+  <div class="loginCaixa">
     <h1 class="logo">CERCO</h1>
     <div class="sublogo">Guerra de Quadrilhas</div>
     <div class="vs"><span class="a">🦈 TUBARÕES</span><span>vs</span><span class="b">🦂 ESCORPIÕES</span></div>
+    <div id="googleLogin" class="googleLogin" style="display:none">
+      <div id="googleBotao" class="googleBotao"></div>
+      <p class="sub">Entrando com o Google a sua conta fica salva para sempre, em qualquer PC.</p>
+      <div class="ou"><span>ou entre só com o apelido</span></div>
+    </div>
     <input id="nick" maxlength="16" placeholder="Seu apelido" autocomplete="off">
-    <button class="prim" id="btEntrar" style="width:100%;margin-top:12px;padding:14px;font-size:17px">ENTRAR</button>
-    <p class="sub" style="margin-top:10px">Na próxima vez você entra direto. Para trocar o nome, clique no seu nome no lobby.</p>
+    <button class="prim" id="btEntrar">ENTRAR</button>
     <div class="erro" id="erroLogin"></div>
-    <p class="sub" style="margin-top:24px">Seu nível e suas missões ficam salvos pelo apelido. Use sempre o mesmo.</p>
+    <p class="sub">Seu nível, suas skins e suas missões ficam salvos pelo apelido. Use sempre o mesmo.</p>
+  </div>
+</div>
+<div id="modalGoogleNick" class="modal">
+  <div class="modalCaixa caixaPequena">
+    <button class="fechar" data-fechar="modalGoogleNick">✕</button>
+    <h2>Quase lá! Escolha seu apelido</h2>
+    <p class="sub" id="gNickTxt">É o nome que os amigos veem no jogo. Se você já jogava com um apelido, digite ele: o seu progresso vai junto para a conta Google.</p>
+    <input id="gNick" maxlength="16" placeholder="Seu apelido" autocomplete="off">
+    <button class="prim" id="btGNick" style="width:100%;margin-top:12px;padding:13px">CONTINUAR</button>
+    <div class="erro" id="erroGNick"></div>
   </div>
 </div>
 
-<!-- mundos -->
+<!-- lobby -->
 <div id="menu" class="tela">
   <div id="lbPalco"></div>
-  <div class="lbTopo">
-    <div class="logo pequeno">CERCO</div>
-    <nav class="lbAbas">
-      <button data-aba="jogar" class="on"><i>🏠</i>INÍCIO</button><button data-aba="vest"><i>👕</i>VESTIÁRIO</button><button data-aba="amigos"><i>👥</i>AMIGOS <span id="contAmigos" class="bolinha"></span></button><button data-aba="carreira"><i>🏆</i>CARREIRA</button>
-    </nav>
-    <div class="lbDir"><button id="lbLink" style="display:none" title="Copie e mande para os amigos: eles clicam e entram no seu jogo">🔗 COPIAR LINK PARA AMIGOS</button><div id="lbIdChip" title="Seu ID de amigo: clique para copiar"></div><div id="lbXp"></div><button id="btCfg" title="Configurações">⚙</button><div id="lbPerfil"></div></div>
-  </div>
+  <div class="lbVinheta"></div>
   <div id="lbVagas"></div>
-  <div class="aba on" id="aba-jogar">
-    <div class="lbNovidade" id="lbNovidade">
-      <div class="arte"><span>⭐</span><span>🔫</span><span>🏪</span></div>
-      <div class="txt"><small>NOVIDADES</small><b>TEMPORADA 1: ARMAS RARAS E CAIXA LENDÁRIA</b></div>
+  <header class="lbTopo">
+    <div id="lbPerfil" class="lbCartao" title="Abrir o seu perfil"></div>
+    <div id="lbIdChip" title="Seu ID de amigo: clique para copiar"></div>
+    <div id="lbXp"></div>
+    <div class="lbDir">
+      <button id="lbLink" style="display:none" title="Copie e mande para os amigos: eles clicam e entram no seu jogo">🔗 LINK PARA AMIGOS</button>
+      <button id="lbNovidade" class="lbIcone" title="Novidades">⭐</button>
+      <button id="btCfg" class="lbIcone" title="Configurações">⚙</button>
     </div>
-    <div class="lbJogar">
-      <div class="lbModoCard">
-        <div class="lbModoTitulo">GUERRA DE QUADRILHAS</div>
-        <div class="lbModo" id="lbModo"></div>
-        <button class="prim lbBtJogar" id="btJogar">JOGAR</button>
-      </div>
-      <div class="sub" id="lbGrupoTxt" style="margin-top:6px;text-shadow:0 1px 3px #000"></div>
-    </div>
-    <div class="lbNivelBox" id="lbNivelBox"></div>
-    <div class="lbMissoes card"><h3>Missões de hoje</h3><div id="missoes"></div></div>
-    <div class="lbBaixo">
-      <button id="btBatePapo">💬 AMIGOS</button><button id="btGesto">🕺 GESTO</button><button id="btCfg2">⚙ CONFIGURAÇÕES</button>
-    </div>
+  </header>
+  <aside class="lbEsq">
+    <button id="btCriarSala" class="lbDestaque"><span class="brilho"></span><i>🌎</i><b>CRIAR SALA</b><small>Monte o seu mundo e chame a galera</small></button>
+    <nav class="lbAbas">
+      <button data-aba="cofre"><i>🗄</i>COFRE<em>skins</em></button>
+      <button data-aba="amigos"><i>👥</i>AMIGOS <span id="contAmigos" class="bolinha"></span></button>
+      <button data-aba="perfil"><i>👤</i>PERFIL</button>
+      <button data-aba="missoes"><i>🎯</i>MISSÕES <span id="contMissoes" class="bolinha"></span></button>
+      <button data-aba="mundos"><i>🗺</i>MEUS MUNDOS</button>
+    </nav>
+  </aside>
+  <aside class="lbOnline" id="lbOnline"></aside>
+  <div class="lbJogar">
+    <div class="lbModo" id="lbModo"></div>
+    <div class="sub lbGrupoTxt" id="lbGrupoTxt"></div>
+    <button class="lbBtJogar" id="btJogar"><span>JOGAR</span></button>
   </div>
+  <div class="lbBaixo">
+    <button data-aba="cofre">🗄 COFRE</button><button data-aba="cofre" data-cat="arma">🔫 ARMA</button><button id="btGesto">🕺 GESTO</button><button id="btCfg2">⚙ AJUSTES</button>
+  </div>
+
+  <!-- painéis -->
+  <section class="aba" id="aba-cofre">
+    <div class="cofreCats" id="cofreCats"></div>
+    <div class="cofreLado">
+      <div class="painelTopo"><h2>COFRE <small id="cofreConta"></small></h2><button class="voltar" data-voltar>✕</button></div>
+      <div class="cofreGrade" id="cofreGrade"></div>
+      <div class="cofreDetalhe" id="cofreDetalhe"></div>
+    </div>
+  </section>
+  <section class="aba" id="aba-amigos">
+    <div class="painelCentro largo">
+      <div class="painelTopo"><h2>AMIGOS</h2><button class="voltar" data-voltar>✕</button></div>
+      <div class="amigosGrade">
+        <div>
+          <h3>🟢 Online agora</h3><div id="amigosOnline"></div>
+          <h3 style="margin-top:18px">Offline</h3><div id="amigosOff"></div>
+        </div>
+        <div>
+          <div class="cardVidro">
+            <h3>Seu squad</h3><div id="grupoBox"></div>
+          </div>
+          <div class="cardVidro">
+            <h3>Adicionar amigo</h3>
+            <div class="meuId" id="meuIdBox"></div>
+            <div class="linha"><input id="amigoNick" maxlength="22" placeholder="ID do amigo (ex.: #4821) ou apelido"><button class="prim" id="btAddAmigo">Adicionar</button></div>
+            <div id="pedidosBox"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <section class="aba" id="aba-perfil">
+    <div class="painelCentro largo">
+      <div class="perfilCapa" id="perfilCapa"></div>
+      <button class="voltar sobreCapa" data-voltar>✕</button>
+      <div id="perfilCorpo"></div>
+    </div>
+  </section>
+  <section class="aba" id="aba-missoes">
+    <div class="painelCentro">
+      <div class="painelTopo"><h2>MISSÕES DE HOJE</h2><button class="voltar" data-voltar>✕</button></div>
+      <div id="missoes"></div>
+      <p class="sub" style="margin-top:12px">As missões trocam todo dia. Cada uma dá XP, e o nível libera skins novas no Cofre.</p>
+    </div>
+  </section>
+  <section class="aba" id="aba-mundos">
+    <div class="painelCentro largo">
+      <div class="painelTopo"><h2>MEUS MUNDOS</h2><button class="voltar" data-voltar>✕</button></div>
+      <button class="prim" id="btCriarSala2" style="margin-bottom:12px">🌎 CRIAR SALA (MUNDO) NOVA</button>
+      <div id="listaMundos2"></div>
+    </div>
+  </section>
+  <div id="perfilMenu" hidden></div><div id="ranking" hidden></div>
+  <div id="toast"></div>
   <div id="modalNovidades" class="modal">
     <div class="modalCaixa" style="width:min(680px,94vw)">
       <button class="fechar" data-fechar="modalNovidades">✕</button>
-      <h2 style="margin:0 0 12px">⭐ Novidades da Temporada 1</h2>
+      <h2 style="margin:0 0 12px">⭐ Novidades</h2>
       <div class="novLista">
-        <div><b>🔫 13 armas com raridade</b><span>Pistolas, revólver, submetralhadoras, doze, fuzis, snipers e metralhadora. A cor mostra a raridade: ⚪ comum, 🟢 incomum, 🔵 raro, 🟣 épico e 🟡 lendário. Quanto mais rara, mais dano, pente maior e menos coice. Cada tipo de arma usa a sua própria munição.</span></div>
-        <div><b>🦺 Proteção por nível</b><span>Colete, capacete e mochila de nível 1, 2 e 3. Placa conserta o colete, adrenalina faz correr mais e a granada de fumaça tapa a visão.</span></div>
-        <div><b>⭐ Caixa lendária</b><span>Aparece em um lugar perigoso do mapa. Abrir demora 10 s e todo mundo fica sabendo.</span></div>
-        <div><b>🏪 Assaltos, 📦 carga e 🔧 desmanche</b><span>Assalte as lojas (o alarme toca), leve a carga até o seu cofre e venda carro roubado no desmanche.</span></div>
-        <div><b>🏭 Melhorias da base</b><span>Oficina que rende dinheiro sozinha (o inimigo pode sabotar), baú maior, muros reforçados e alarme.</span></div>
+        <div><b>🗄 Cofre de skins</b><span>Roupas, máscaras, tênis, chapéus, mochilas e skins de arma. Algumas liberam com o nível, outras com conquistas (abates, vitórias, depósitos, amigos levantados).</span></div>
+        <div><b>👤 Perfil com capa e avatar</b><span>Veja partidas, abates, assistências, depósitos, amigos levantados e o seu K/D. Clique num amigo para ver o perfil dele.</span></div>
+        <div><b>🔐 Entrar com Google</b><span>A conta fica salva para sempre e ninguém mais entra com o seu apelido.</span></div>
+        <div><b>🔫 13 armas com raridade</b><span>Pistolas, revólver, submetralhadoras, doze, fuzis, snipers e metralhadora. A cor mostra a raridade.</span></div>
+        <div><b>🏪 Assaltos, 📦 carga e 🔧 desmanche</b><span>Assalte as lojas, leve a carga até o seu cofre e venda carro roubado no desmanche.</span></div>
         <div><b>🎯 Cabeça a prêmio</b><span>Quem derruba 3 ou mais seguidos aparece no mapa de todo mundo e vale dinheiro.</span></div>
-        <div><b>🏞️ Mapa novo</b><span>Túnel no fundo de um vale, com ladeiras nas duas pontas.</span></div>
       </div>
     </div>
   </div>
-  <div class="aba" id="aba-vest">
-    <div class="vestCats" id="vestCats"></div>
-    <div class="vestOps card" id="vestOps"></div>
-  </div>
-  <div class="aba" id="aba-amigos">
-    <div class="lbPainel card">
-      <h3>Adicionar amigo</h3>
-      <div class="meuId" id="meuIdBox"></div>
-      <div class="linha"><input id="amigoNick" maxlength="22" placeholder="ID do amigo (ex.: #4821) ou apelido"><button class="prim" id="btAddAmigo">Adicionar</button></div>
-      <div id="pedidosBox"></div>
-      <h3 style="margin-top:16px">Seu grupo</h3><div id="grupoBox"></div>
-      <h3 style="margin-top:16px">Amigos</h3><div id="amigosBox"></div>
-    </div>
-  </div>
-  <div class="aba" id="aba-carreira">
-    <div class="grade3" style="margin-top:20px">
-      <div class="card"><div class="perfil" id="perfilMenu"></div><div id="estatBox" style="margin-top:12px"></div></div>
-      <div class="card"><h3>Ranking da galera</h3><div id="ranking"></div></div>
-      <div class="card"><h3>Seus mundos salvos</h3><div id="listaMundos2"></div></div>
-    </div>
-  </div>
-  <div id="toast"></div>
 </div>
 
-<!-- escolher mundo -->
+<!-- criar sala / escolher mundo -->
 <div id="modalMundos" class="modal">
-  <div class="modalCaixa">
+  <div class="modalCaixa modalPremium">
     <button class="fechar" data-fechar="modalMundos">✕</button>
-    <h2 style="margin:0 0 14px">Escolha o mundo</h2>
-  <div class="grade3" style="grid-template-columns:1fr 1.3fr">
-    <div>
-      <div class="card">
-        <h3>Criar mundo novo</h3>
-        <label>Nome do mundo<input id="cNome" maxlength="28" placeholder="Ex.: Guerra da Vila"></label>
-        <label>Times<select id="cTam"><option value="2">2 contra 2</option><option value="3" selected>3 contra 3</option><option value="4">4 contra 4</option></select></label>
-        <label>Meta do cofre (quem chegar primeiro vence)<select id="cMeta"><option value="5000">$5.000 (guerra curta)</option><option value="10000" selected>$10.000 (normal)</option><option value="20000">$20.000 (longa, várias sessões)</option></select></label>
-        <label>Tempo da guerra<select id="cTempo"><option value="0" selected>Sem limite: só acaba na meta</option><option value="20">20 minutos</option><option value="40">40 minutos</option><option value="60">60 minutos</option></select></label>
-        <label>Hora do dia<select id="cHora"><option value="ciclo">Muda sozinha</option><option value="dia">Sempre de dia</option><option value="tarde">Sempre fim de tarde</option><option value="noite">Sempre de noite</option></select></label>
-        <label>Tempo na prisão (quem é rendido e levado para a cela)<select id="cPrisao"><option value="3">3 minutos</option><option value="5" selected>5 minutos</option><option value="10">10 minutos</option></select></label>
-        <label>Inteligência dos bots<select id="cBotNivel"><option value="facil">Fácil: demoram a reagir e erram bastante</option><option value="normal" selected>Normal</option><option value="dificil">Difícil: reagem rápido e miram bem</option><option value="pro">Muito difícil</option></select></label>
-        <label>Modo<select id="cModo"><option value="guerra" selected>Guerra (normal)</option><option value="treino">🎯 Treino livre: todas as armas, munição infinita, testar carro e mecânicas</option></select></label>
-        <label class="check"><input type="checkbox" id="cBots" checked> Completar os times com bots</label>
-        <button class="prim" id="btCriar" style="width:100%;margin-top:10px;padding:13px">🌎 CRIAR MUNDO</button>
+    <div class="modalCab"><i>🌎</i><div><h2>Criar sala (mundo)</h2><span class="sub">O mundo fica salvo: dá para parar e continuar outro dia.</span></div></div>
+    <div class="grade2">
+      <div>
+        <div class="cardVidro">
+          <h3>Mundo novo</h3>
+          <label>Nome do mundo<input id="cNome" maxlength="28" placeholder="Ex.: Guerra da Vila"></label>
+          <div class="duasCol">
+            <label>Times<select id="cTam"><option value="1">1 contra 1 (duelo)</option><option value="2">2 contra 2</option><option value="3" selected>3 contra 3</option><option value="4">4 contra 4</option></select></label>
+            <label>Meta do cofre<select id="cMeta"><option value="5000">$5.000 (curta)</option><option value="10000" selected>$10.000 (normal)</option><option value="20000">$20.000 (longa)</option></select></label>
+            <label>Tempo da guerra<select id="cTempo"><option value="0" selected>Sem limite</option><option value="20">20 minutos</option><option value="40">40 minutos</option><option value="60">60 minutos</option></select></label>
+            <label>Hora do dia<select id="cHora"><option value="ciclo">Muda sozinha</option><option value="dia">Sempre de dia</option><option value="tarde">Fim de tarde</option><option value="noite">Sempre de noite</option></select></label>
+            <label>Tempo na prisão<select id="cPrisao"><option value="3">3 minutos</option><option value="5" selected>5 minutos</option><option value="10">10 minutos</option></select></label>
+            <label>Bots<select id="cBotNivel"><option value="facil">Fácil: demoram a reagir e erram bastante</option><option value="normal" selected>Normal</option><option value="dificil">Difícil: reagem rápido e miram bem</option><option value="pro">Muito difícil</option></select></label>
+            <label>Modo<select id="cModo"><option value="guerra" selected>Guerra (normal)</option><option value="treino">🎯 Treino livre</option></select></label>
+          </div>
+          <label class="check"><input type="checkbox" id="cBots" checked> Completar os times com bots</label>
+          <button class="prim" id="btCriar" style="width:100%;margin-top:10px;padding:14px;font-size:17px">🌎 CRIAR SALA</button>
+        </div>
+        <div class="cardVidro">
+          <h3>Entrar com código</h3>
+          <div class="linha"><input id="codigo" maxlength="5" placeholder="Ex.: K7P2X" style="text-transform:uppercase;letter-spacing:4px;font-weight:800"><button class="prim" id="btCodigo">ENTRAR</button></div>
+          <div class="erro" id="erroMenu"></div>
+        </div>
       </div>
-      <div class="card" style="margin-top:16px">
-        <h3>Entrar com código</h3>
-        <div class="linha"><input id="codigo" maxlength="5" placeholder="Ex.: K7P2X" style="text-transform:uppercase;letter-spacing:4px;font-weight:800"><button class="prim" id="btCodigo">ENTRAR</button></div>
-        <div class="erro" id="erroMenu"></div>
-      </div>
+      <div class="cardVidro"><h3>Seus mundos salvos</h3><div id="listaMundos"></div></div>
     </div>
-    <div>
-      <div class="card"><h3>Seus mundos salvos</h3><div id="listaMundos"></div></div>
-    </div>
-  </div>
   </div>
 </div>
 
 <!-- configurações -->
 <div id="modalCfg" class="modal">
-  <div class="modalCaixa" style="width:min(760px,96vw)">
+  <div class="modalCaixa cfgCaixa">
     <button class="fechar" data-fechar="modalCfg">✕</button>
-    <h2 style="margin:0 0 10px">Configurações</h2>
-    <nav class="cfgAbas"><button data-cfg="controles" class="on">Mira e controles</button><button data-cfg="camera">Câmera</button><button data-cfg="audio">Áudio</button><button data-cfg="graficos">Gráficos</button><button data-cfg="teclas">Teclas</button></nav>
-    <div id="cfgCorpo"></div>
-    <div style="text-align:right;margin-top:14px"><button id="btCfgPadrao">Voltar ao padrão</button></div>
+    <nav class="cfgAbas">
+      <div class="cfgTitulo">AJUSTES</div>
+      <button data-cfg="controles" class="on"><i>🎯</i>Mira e controles</button><button data-cfg="camera"><i>🎥</i>Câmera</button><button data-cfg="audio"><i>🔊</i>Áudio</button><button data-cfg="graficos"><i>🖥</i>Gráficos</button><button data-cfg="teclas"><i>⌨</i>Teclas</button><button data-cfg="conta"><i>🔐</i>Conta</button>
+    </nav>
+    <div class="cfgLado">
+      <h2 id="cfgNome">Mira e controles</h2>
+      <div id="cfgCorpo"></div>
+      <div class="cfgRodape"><button id="btCfgPadrao">Voltar ao padrão</button></div>
+    </div>
+  </div>
+</div>
+<div id="modalPerfilEdit" class="modal">
+  <div class="modalCaixa" style="width:min(720px,96vw)">
+    <button class="fechar" data-fechar="modalPerfilEdit">✕</button>
+    <h2 style="margin:0 0 12px">Personalizar perfil</h2>
+    <div id="perfilEditCorpo"></div>
   </div>
 </div>
 <div id="conviteBox"></div>
 
 <!-- sala -->
 <div id="sala" class="tela">
-  <div class="topo">
-    <div><div class="logo pequeno" id="salaNome">MUNDO</div><div class="sub" id="salaInfo"></div></div>
-    <div class="codigoBox"><span class="sub">CÓDIGO DO MUNDO</span><b id="salaCodigo">-----</b><button id="btCopiar">Copiar</button></div>
+  <header class="salaTopo">
+    <button id="btSairSala" class="salaVoltar" title="Voltar para o lobby">←</button>
+    <div class="salaTitulo"><div id="salaNome">MUNDO</div><div class="sub" id="salaInfo"></div></div>
+    <div id="salaHost" class="salaHost"></div>
+    <div class="salaDir">
+      <div class="codigoBox"><span>CÓDIGO DA SALA</span><b id="salaCodigo">-----</b><button id="btCopiar">Copiar</button></div>
+      <button id="btChamarSala" class="salaChamar" onclick="window.LB && LB.abrirChamar()">👥 CHAMAR AMIGOS</button>
+      <button id="btComoJogar" class="lbIcone" onclick="document.getElementById('modalComoJogar').classList.add('on')" title="Objetivo e controles">❓</button>
+    </div>
+  </header>
+  <main class="salaGrade">
+    <section class="salaArena">
+      <div class="timeCard a"><div class="timeCab"><i>🦈</i><b>TUBARÕES</b></div><div id="timeA"></div></div>
+      <div class="vsSelo">VS</div>
+      <div class="timeCard b"><div class="timeCab"><i>🦂</i><b>ESCORPIÕES</b></div><div id="timeB"></div></div>
+    </section>
+    <section class="salaPainel salaClasse"><h3>Sua classe</h3><div class="classes" id="classes"></div></section>
+    <section class="salaPainel salaSitu"><h3>Situação da guerra</h3><div id="situacao"></div></section>
+    <section class="salaPainel salaRegras" id="cardCfg"><h3>Regras da sala</h3><div id="cfgSala"></div></section>
+  </main>
+  <footer class="salaRodape">
+    <div class="salaBotoes">
+      <button id="btTime">⇄ Trocar de time</button>
+      <button id="btBotA">+ Bot 🦈</button>
+      <button id="btBotB">+ Bot 🦂</button>
+      <button id="btTirar">Tirar bots</button>
+    </div>
+    <div id="estadoSala" class="sub"></div>
+    <button id="btComecar" class="salaComecar">▶ COMEÇAR GUERRA</button>
+  </footer>
+  <div id="modalChamar" class="modal">
+    <div class="modalCaixa caixaPequena" style="width:min(520px,94vw)">
+      <button class="fechar" onclick="document.getElementById('modalChamar').classList.remove('on')">✕</button>
+      <h2>👥 Chamar amigos para a sala</h2>
+      <p class="sub" style="margin:0 0 12px">O amigo recebe um aviso e entra direto nesta sala com um clique.</p>
+      <div id="chamarLista"></div>
+    </div>
   </div>
-  <div class="grade3">
-    <div>
-      <div class="card time a"><h2>🦈 Tubarões</h2><div id="timeA"></div></div>
-      <div class="card" style="margin-top:16px"><h3>Situação da guerra</h3><div id="situacao"></div></div>
-    </div>
-    <div>
-      <div class="card">
-        <h3>Sua classe</h3>
-        <div class="classes" id="classes"></div>
-        <div class="botoes">
-          <button id="btTime">⇄ Trocar de time</button>
-          <button id="btBotA">+ Bot 🦈</button>
-          <button id="btBotB">+ Bot 🦂</button>
-          <button id="btTirar">Tirar bots</button>
-        </div>
-        <button class="prim" id="btComecar" style="width:100%;margin-top:14px;padding:15px;font-size:18px">▶ COMEÇAR GUERRA</button>
-        <div id="estadoSala" class="sub" style="text-align:center;margin-top:10px"></div>
+  <div id="modalComoJogar" class="modal">
+    <div class="modalCaixa" style="width:min(760px,94vw)">
+      <button class="fechar" data-fechar="modalComoJogar">✕</button>
+      <h2 style="margin:0 0 12px">❓ Como jogar</h2>
+      <div class="teclas">
+        🏆 <b>Vence o time que encher o cofre até a meta.</b> O mundo fica salvo: dá para parar e continuar outro dia.<br>
+        💵 Dinheiro vem de caixas, carro-forte, banco, <b>territórios</b> (⛽ Posto e 🔧 Desmanche pagam a cada 30 s) e do <b>cofre inimigo</b>.<br>
+        ⚠️ Dinheiro na mão não conta: leve ao seu cofre e segure <kbd>E</kbd>. Se morrer, 70% cai no chão e <b>sua mochila inteira fica numa bolsa</b>.<br>
+        ⛓️ <b>Prisão:</b> quem é rendido e levado para a base inimiga entrega <b>15% do cofre</b> do time (no <b>1x1</b>: <b>25%</b> e volta na hora para a base).<br>
+        📦 Guarde o que é valioso no <b>baú do time</b>, na base. O inimigo pode arrombar.
       </div>
-      <div class="card" style="margin-top:16px" id="cardCfg"><h3>Regras do mundo</h3><div id="cfgSala"></div></div>
-      <div class="card" style="margin-top:16px">
-        <h3>Objetivo</h3>
-        <div class="teclas">
-          🏆 <b>Vence o time que encher o cofre até a meta.</b> O mundo fica salvo: dá para parar e continuar outro dia.<br>
-          💵 Dinheiro vem de caixas, carro-forte, banco, <b>territórios</b> (⛽ Posto Guilhon e 🔧 Desmanche pagam a cada 30 s) e do <b>cofre inimigo</b>.<br>
-          ⚠️ Dinheiro na mão não conta: leve ao seu cofre e segure <kbd>E</kbd>. Se morrer, 70% cai no chão e <b>sua mochila inteira fica numa bolsa</b>.<br>
-          📦 Guarde o que é valioso no <b>baú do time</b>, na base. O inimigo pode arrombar.
-        </div>
+      <h3 style="margin:16px 0 8px">Controles</h3>
+      <div class="teclas">
+        <kbd>W A S D</kbd> andar · <kbd>Shift</kbd> correr · <kbd>Ctrl</kbd>/<kbd>C</kbd> agachar · <kbd>Espaço</kbd> pular<br>
+        <kbd>Mouse</kbd> mirar · <kbd>Clique</kbd> atirar/usar · <kbd>Botão direito</kbd> mirar de perto · <kbd>V</kbd> 1ª/3ª pessoa<br>
+        <kbd>1</kbd>-<kbd>6</kbd> ou rodinha: itens · <kbd>R</kbd> recarregar · <kbd>H</kbd> curar · <kbd>Tab</kbd> mochila<br>
+        <kbd>E</kbd> abrir baú/bolsa/loja · <kbd>E</kbd> segurando: caixa, cofre, pacote · <kbd>F</kbd> entrar/sair do carro<br>
+        <kbd>B</kbd> construir (<kbd>Q</kbd> troca parede/porta/mureta) · <kbd>L</kbd> loja · <kbd>M</kbd> mapa · <kbd>X</kbd> placar<br>
+        No carro: <kbd>W</kbd>/<kbd>S</kbd> acelera/ré · <kbd>Espaço</kbd> freio de mão · <kbd>G</kbd> buzina
       </div>
-    </div>
-    <div>
-      <div class="card time b"><h2>🦂 Escorpiões</h2><div id="timeB"></div></div>
-      <div class="card" style="margin-top:16px"><h3>Controles</h3>
-        <div class="teclas">
-          <kbd>W A S D</kbd> andar · <kbd>Shift</kbd> correr · <kbd>C</kbd> agachar · <kbd>Espaço</kbd> pular<br>
-          <kbd>Mouse</kbd> mirar · <kbd>Clique</kbd> atirar/usar · <kbd>Botão direito</kbd> mirar de perto · <kbd>V</kbd> 1ª/3ª pessoa<br>
-          <kbd>1</kbd>-<kbd>6</kbd> ou rodinha: itens · <kbd>R</kbd> recarregar · <kbd>H</kbd> curar · <kbd>Tab</kbd> mochila<br>
-          <kbd>E</kbd> abrir baú/bolsa/loja · <kbd>E</kbd> segurando: caixa, cofre, pacote · <kbd>F</kbd> entrar/sair do carro<br>
-          <kbd>B</kbd> construir (<kbd>Q</kbd> troca parede/porta/mureta) · <kbd>L</kbd> loja · <kbd>M</kbd> mapa · <kbd>X</kbd> placar<br>
-          No carro: <kbd>W</kbd>/<kbd>S</kbd> acelera/ré · <kbd>Espaço</kbd> freio de mão · <kbd>G</kbd> buzina
-        </div>
-      </div>
-      <button id="btSairSala" style="width:100%;margin-top:16px">← Voltar para os mundos</button>
     </div>
   </div>
 </div>
@@ -261,6 +336,7 @@
 </div>
 
 <script src="shared.js"></script>
+<script src="cofre.js"></script>
 <script src="fisica.js"></script>
 <script src="lib/three.min.js"></script>
 <script src="js/ui.js"></script>

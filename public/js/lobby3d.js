@@ -6,7 +6,8 @@ const L3 = window.L3 = {};
 const palco = $('#lbPalco');
 let renderer = null, scene, camera, bonecos = [], pedestais = [], modo = 'jogar', giroMeu = 0, arrastando = null;
 const POS = [[0, 0, 0], [-1.9, 0, -0.9], [1.9, 0, -0.9], [-3.6, 0, -1.9]];
-const camAlvo = { jogar: { p: [0, 1.2, 6.6], o: [0, 1.45, -0.8] }, vest: { p: [-0.2, 1.1, 4.3], o: [-0.2, 0.98, 0] } };
+const camAlvo = { jogar: { p: [0, 1.2, 6.6], o: [0, 1.45, -0.8] }, vest: { p: [-0.2, 1.1, 4.3], o: [-0.2, 0.98, 0] },
+  cofre: { p: [0.55, 1.15, 4.1], o: [0.55, 0.98, 0] }, arma: { p: [2.06, 1.8, 2.24], o: [3.8, 1.7, -1.36] }, painel: { p: [0, 1.3, 7.4], o: [0, 1.3, -0.8] } };
 let camP = new T3.Vector3(0, 1.6, 6), camO = new T3.Vector3(0, 1, 0);
 
 function iniciar() {
@@ -94,7 +95,7 @@ function montarHangar() {
   const caixa = new T3.Mesh(new T3.BoxGeometry(2.6, 1.4, 0.25), new T3.MeshStandardMaterial({ map: tex(tx(256, 128, (g, w, h) => { g.fillStyle = '#5b6470'; g.fillRect(0, 0, w, h); for (let y = 10; y < h; y += 14) { g.fillStyle = '#6b7480'; g.fillRect(8, y, w - 16, 7); } grao(g, w, h, 8); })), roughness: 0.4, metalness: 0.6 }));
   vitrine.add(caixa);
   for (const [x, y, w, h] of [[0, 0.72, 2.7, 0.06], [0, -0.72, 2.7, 0.06], [-1.33, 0, 0.06, 1.5], [1.33, 0, 0.06, 1.5]]) { const b = new T3.Mesh(new T3.BoxGeometry(w, h, 0.3), new T3.MeshBasicMaterial({ color: 0x2ee6d6, toneMapped: false })); b.position.set(x, y, 0); vitrine.add(b); }
-  try { const arma = M3.criarArma('fuzilTatico'); arma.scale.setScalar(2.4); arma.rotation.y = -Math.PI / 2; arma.position.set(0.25, -0.05, 0.3); vitrine.add(arma); vitrine.userData.arma = arma; } catch (e) { }
+  armaVitrine('padrao');
   vitrine.position.set(3.3, 1.75, -1.6); vitrine.rotation.y = -0.45; scene.add(vitrine);
   const luzV = new T3.PointLight(0x7ff0ff, 4, 5); luzV.position.set(2.6, 2, 0); scene.add(luzV);
   // carro esportivo de verdade num girador à esquerda
@@ -103,6 +104,18 @@ function montarHangar() {
   const anelC = new T3.Mesh(new T3.TorusGeometry(2.62, 0.03, 6, 64), new T3.MeshBasicMaterial({ color: 0xff3d6e, toneMapped: false })); anelC.rotation.x = Math.PI / 2; anelC.position.y = 0.12; giroCarro.add(anelC);
   M3.carregarCarros().then(() => { try { const c = M3.criarCarro('esportivo'); c.raiz.position.y = 0.12; c.raiz.rotation.y = 0.8; c.raiz.traverse(o => { if (o.isMesh) { o.castShadow = true; } }); giroCarro.add(c.raiz); } catch (e) { } });
 }
+// arma da vitrine com a skin do Cofre
+function armaVitrine(skin) {
+  if (!vitrine) return;
+  try {
+    if (vitrine.userData.arma) vitrine.remove(vitrine.userData.arma);
+    const arma = M3.criarArma('fuzilTatico'); arma.scale.setScalar(2.4); arma.rotation.y = -Math.PI / 2; arma.position.set(0.25, -0.05, 0.3);
+    if (skin && M3.pintarArma) M3.pintarArma(arma, skin);
+    vitrine.add(arma); vitrine.userData.arma = arma; vitrine.userData.skin = skin;
+  } catch (e) { }
+}
+L3.armaSkin = skin => { if (!renderer) iniciar(); if (vitrine && vitrine.userData.skin !== skin) armaVitrine(skin); };
+L3.virar = a => { giroMeu = a; };
 // palmeira: tronco curvo em gomos e folhas compridas caídas
 function palmeira(x, z, h, inc) {
   const g = new T3.Group(), mTronco = new T3.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 0.95 }), mFolha = new T3.MeshStandardMaterial({ color: 0x3f8f3a, roughness: 0.8, side: T3.DoubleSide });

@@ -333,6 +333,7 @@ function acessorios(v, esq, b, team) {
   if (v.acessorio === 'bandanaRosto') add(geo('bandRostoR', () => new T3.SphereGeometry(1, 18, 10, -Math.PI * 0.6, Math.PI * 1.2, Math.PI * 0.5, Math.PI * 0.4)), mChap, 0, b.y.olho - 0.02, b.z.olho - 0.075, R * 0.92, R * 0.95, R * 1.0);
   if (v.acessorio === 'balaclava') add(geo('balaR', () => new T3.SphereGeometry(1, 22, 16)), mat('balaclava', { color: 0x141414, roughness: 0.95 }), 0, hy + b.cabeca * 0.45, cz - 0.01, R * 1.04, b.cabeca * 0.62, R * 1.12);
   if (v.acessorio === 'corrente') { const o = add(geo('correnteR', () => new T3.TorusGeometry(0.09, 0.008, 6, 24)), mat('ouro', { color: 0xd4a017, roughness: 0.25, metalness: 1 }), 0, b.y.neck - 0.05, 0.03); o.rotation.x = Math.PI / 2.4; }
+  try { mascaraCofre(v, add, b, hy, cz, R); } catch (e) { console.warn('máscara', e); }
   // capacete do jogo: casco largo o bastante para cobrir o cabelo (o antigo era do tamanho da cabeça e o
   // cabelo atravessava), aba de borracha em volta
   const capMil = new T3.Group(); g.add(capMil); capMil.visible = false;
@@ -348,8 +349,88 @@ function acessorios(v, esq, b, team) {
   }
   prender(esq, 'Head', g);
   if (team >= 0) for (const s of [-1, 1]) { const ba = new T3.Mesh(geo('bracR', () => new T3.CylinderGeometry(0.058, 0.058, 0.05, 12)), mat('bracadeira' + team, { color: team ? 0xef4444 : 0x3b82f6, emissive: team ? 0x7f1d1d : 0x1e3a8a, emissiveIntensity: 0.6 })); ba.rotation.z = Math.PI / 2; ba.position.set(s * (b.x.upper + 0.12), b.y.ombro, -0.06); const hh = prender(esq, s > 0 ? 'upperarm_l' : 'upperarm_r', ba); }
+  { const tC = new T3.Group(); try { mochilaCofre(v, tC, b); } catch (e) { console.warn('mochila', e); } if (tC.children.length) prender(esq, 'spine_02', tC); }
   return { capMil, chapeu };
 }
+// ---------- peças do Cofre: máscaras (rosto inteiro), mochilas nas costas e pintura das armas ----------
+// placa do rosto: pedaço de elipsoide virado para a frente (+z), da testa ao queixo
+const geoRosto = () => geo('rostoCofre', () => new T3.SphereGeometry(1, 24, 16, Math.PI * 0.5 - Math.PI * 0.36, Math.PI * 0.72, Math.PI * 0.2, Math.PI * 0.62));
+function mascaraCofre(v, add, b, hy, cz, R) {
+  const tipo = v.mascara; if (!tipo || tipo === 'nenhuma') return;
+  const cy = hy + b.cabeca * 0.45, sx = R * 1.1, sy = b.cabeca * 0.66, sz = R * 1.2, frente = cz + sz * 0.93;
+  const placa = m => { const o = add(geoRosto(), m, 0, cy, cz, sx, sy, sz); o.material.side = T3.DoubleSide; return o; };
+  const olhos = (m, w, h) => { for (const s of [-1, 1]) add(geo('olhoMasc', () => new T3.SphereGeometry(1, 12, 8)), m, 0.036 * s, b.y.olho, frente - 0.006, w, h, 0.012); };
+  const preto = mat('mascPreto', { color: 0x050505, roughness: 0.9 });
+  if (tipo === 'branca') {
+    placa(mat('mascBranca', { color: 0xf4f6f8, roughness: 0.55 }));
+    olhos(preto, 0.022, 0.012);
+    add(geo('bocaBranca', () => new T3.BoxGeometry(1, 1, 1)), preto, 0, b.y.olho - 0.075, frente - 0.014, 0.03, 0.004, 0.01);
+  } else if (tipo === 'bandana') {
+    const o = add(geo('rostoBaixo', () => new T3.SphereGeometry(1, 24, 10, Math.PI * 0.5 - Math.PI * 0.42, Math.PI * 0.84, Math.PI * 0.5, Math.PI * 0.34)), mat('mascBandana', M3.texTecido ? { map: M3.texTecido('#a11d1d'), roughness: 0.9, side: T3.DoubleSide } : { color: 0xa11d1d, roughness: 0.9, side: T3.DoubleSide }), 0, cy, cz, sx * 1.02, sy, sz * 1.02);
+    const n = add(geo('noBandana', () => new T3.ConeGeometry(1, 1, 8)), mat('mascBandana', {}), 0, b.y.olho - 0.1, cz - sz * 0.9, 0.03, 0.08, 0.02); n.rotation.x = Math.PI;
+  } else if (tipo === 'caveira') {
+    placa(mat('mascCaveira', { color: 0xeeeae0, roughness: 0.7 }));
+    olhos(preto, 0.026, 0.024);
+    add(geo('narizCav', () => new T3.ConeGeometry(1, 1, 3)), preto, 0, b.y.olho - 0.04, frente, 0.012, 0.022, 0.006).rotation.z = Math.PI;
+    for (let i = -3; i <= 3; i++) add(geo('denteCav', () => new T3.BoxGeometry(1, 1, 1)), preto, i * 0.012, b.y.olho - 0.078, frente - 0.012, 0.003, 0.02, 0.01);
+  } else if (tipo === 'gas') {
+    placa(mat('mascGas', { color: 0x2b2f33, roughness: 0.6, metalness: 0.2 }));
+    for (const s of [-1, 1]) { const l = add(geo('lenteGas', () => new T3.CylinderGeometry(1, 1, 1, 18)), mat('vidroGas', { color: 0x9bd3c8, roughness: 0.05, metalness: 0.5, emissive: 0x0b3b34, emissiveIntensity: 0.6 }), 0.037 * s, b.y.olho, frente + 0.004, 0.026, 0.012, 0.026); l.rotation.x = Math.PI / 2; }
+    const f = add(geo('filtroGas', () => new T3.CylinderGeometry(1, 1.1, 1, 18)), mat('filtroGas', { color: 0x4b5563, roughness: 0.45, metalness: 0.6 }), 0, b.y.olho - 0.075, frente + 0.02, 0.03, 0.05, 0.03); f.rotation.x = Math.PI / 2;
+  } else if (tipo === 'visor') {
+    placa(mat('mascVisor', { color: 0x0b0f17, roughness: 0.4, metalness: 0.3 }));
+    const faixa = add(geo('faixaVisor', () => new T3.TorusGeometry(1, 0.09, 6, 30, Math.PI * 0.62)), mat('neonVisor', { color: 0x22d3ee, emissive: 0x22d3ee, emissiveIntensity: 2.2, toneMapped: false }), 0, b.y.olho, cz, sx * 1.02, sz * 1.03, 0.14);
+    faixa.rotation.x = Math.PI / 2; faixa.rotation.z = Math.PI * 0.19;
+  } else if (tipo === 'oni') {
+    placa(mat('mascOni', { color: 0xa11d1d, roughness: 0.45 }));
+    olhos(mat('olhoOni', { color: 0xfff1c1, emissive: 0xffd166, emissiveIntensity: 1.4 }), 0.024, 0.01);
+    for (const s of [-1, 1]) { const c = add(geo('chifre', () => new T3.ConeGeometry(1, 1, 10)), mat('chifreOni', { color: 0xf5f0e6, roughness: 0.5 }), 0.05 * s, cy + sy * 0.78, cz + sz * 0.45, 0.016, 0.06, 0.016); c.rotation.z = -s * 0.35; }
+    for (const s of [-1, 1]) add(geo('presa', () => new T3.ConeGeometry(1, 1, 6)), mat('chifreOni', {}), 0.022 * s, b.y.olho - 0.07, frente - 0.006, 0.007, 0.022, 0.007).rotation.z = Math.PI;
+  } else if (tipo === 'dourada') {
+    placa(mat('mascOuro', { color: 0xd4a017, roughness: 0.2, metalness: 1, emissive: 0x2a1c00, emissiveIntensity: 0.6 }));
+    olhos(preto, 0.024, 0.014);
+    add(geo('bocaOuro', () => new T3.BoxGeometry(1, 1, 1)), preto, 0, b.y.olho - 0.075, frente - 0.012, 0.035, 0.005, 0.01);
+  }
+}
+let texGrana = null;
+function mochilaCofre(v, t, b) {
+  const d = S.MOCHILAS && S.MOCHILAS[v.mochila]; if (!d) return;
+  const add = (g, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new T3.Mesh(g, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; t.add(o); return o; };
+  const extra = d.metal ? { metalness: 0.9, roughness: 0.25 } : {};
+  const mCorpo = d.metal ? mat('moch' + v.mochila, Object.assign({ color: d.cor }, extra)) : matPeca(d.cor, 0.8);
+  const mDet = d.brilho ? mat('mochDetN' + v.mochila, { color: d.detalhe, emissive: d.detalhe, emissiveIntensity: 2, toneMapped: false }) : mat('mochDet' + v.mochila, Object.assign({ color: d.detalhe, roughness: 0.7 }, extra));
+  const y0 = b.y.pelvis + 0.36, z0 = -0.2;
+  if (d.grana) {
+    if (!texGrana && M3.tela2d) texGrana = M3.tex(M3.tela2d(128, 128, (g, w, h) => { g.fillStyle = d.cor; g.fillRect(0, 0, w, h); g.fillStyle = d.detalhe; g.font = 'bold 90px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', w / 2, h / 2 + 4); }), 1, 1);
+    add(geo('sacoGrana', () => new T3.SphereGeometry(1, 18, 14)), texGrana ? mat('sacoGranaM', { map: texGrana, roughness: 0.9 }) : mCorpo, 0, y0, z0 - 0.02, 0.17, 0.2, 0.13);
+    add(geo('noGrana', () => new T3.CylinderGeometry(1, 1.4, 1, 12)), mDet, 0, y0 + 0.21, z0 - 0.02, 0.035, 0.05, 0.035);
+  } else {
+    add(geo('mochCorpo', () => new T3.BoxGeometry(1, 1, 1, 2, 2, 2)), mCorpo, 0, y0, z0, 0.3, 0.38, 0.15);
+    add(geo('mochTampa', () => new T3.CylinderGeometry(1, 1, 1, 16, 1, false, 0, Math.PI)), mCorpo, 0, y0 + 0.19, z0, 0.15, 0.3, 0.075).rotation.set(0, Math.PI / 2, Math.PI / 2);
+    add(geo('mochBolso', () => new T3.BoxGeometry(1, 1, 1)), mDet, 0, y0 - 0.07, z0 - 0.085, 0.22, 0.15, 0.04);
+    if (v.mochila === 'tatica') for (const s of [-1, 1]) add(geo('mochBolsoLado', () => new T3.BoxGeometry(1, 1, 1)), mDet, s * 0.17, y0 - 0.03, z0, 0.05, 0.16, 0.11);
+    if (d.brilho) for (const s of [-1, 1]) add(geo('mochFaixa', () => new T3.BoxGeometry(1, 1, 1)), mDet, s * 0.152, y0, z0 - 0.02, 0.008, 0.34, 0.012);
+  }
+  // alças por cima dos ombros
+  const mAlca = mat('mochAlca', { color: 0x1a1a1a, roughness: 0.8 });
+  for (const s of [-1, 1]) {
+    add(geo('alcaTopo', () => new T3.BoxGeometry(1, 1, 1)), mAlca, s * 0.1, b.y.ombro + 0.035, -0.02, 0.045, 0.02, 0.24);
+    add(geo('alcaFrente', () => new T3.BoxGeometry(1, 1, 1)), mAlca, s * 0.1, b.y.ombro - 0.1, 0.105, 0.04, 0.25, 0.015);
+  }
+}
+// pinta a arma com a skin escolhida no Cofre (vale para a arma na mão e para a de 1ª pessoa)
+M3.pintarArma = function (obj, skin) {
+  const d = obj && S.SKINS_ARMA && S.SKINS_ARMA[skin]; if (!d) return;
+  obj.traverse(o => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material) || o.material.transparent) return;
+    const m = o.material.clone(); m.color && m.color.set(d.cor);
+    if (m.map) m.color.multiplyScalar(1.6);
+    if ('roughness' in m) m.roughness = d.rough; if ('metalness' in m) m.metalness = d.metal;
+    if (d.emis && m.emissive) { m.emissive.set(d.emis); m.emissiveIntensity = d.ei || 0.5; }
+    o.material = m;
+  });
+};
+
 // ---------- colete e mochila do jogo ----------
 // medidas reais do tronco (pose de T): onde fica a frente, as costas, a lateral e o topo do ombro em cada altura.
 // Com isso colete e mochila encostam por FORA da roupa em vez de afundar no corpo
@@ -541,7 +622,7 @@ function criarBonecoTatico(id, team, cls, v) {
   const chapeu = new T3.Group(); chapeu.visible = true;
   return {
     raiz, giro, modelo, mixer, acts, esq, hit, med, holder, maoGrupo: holder, item: null, itemK: '',
-    queda: 0, ultTiro: -9, team, cls, real: true, tatico: true, passo: 0, fase: 0, x: 0, z: 0, vx: 0, vz: 0, giroV: 0, lean: 0,
+    queda: 0, ultTiro: -9, team, cls, real: true, armaSkin: v && v.armaSkin, tatico: true, passo: 0, fase: 0, x: 0, z: 0, vx: 0, vz: 0, giroV: 0, lean: 0,
     up: 0, lookKey: JSON.stringify(v), mortoAnim: false, noChaoAnt: true, squash: 0, landPeso: 0,
     spine02: bone('Chest') || bone('spine_02') || bone('Torso'),
     spine03: bone('spine_03') || bone('UpperChest') || null, // nunca o mesmo osso que spine02
@@ -620,7 +701,7 @@ M3.criarBoneco = function (id, team, cls, look) {
   const holder = prender(esq, 'hand_r', new T3.Group());
   const b = {
     raiz, giro, modelo, mixer, acts, esq, hit, med, holder, maoGrupo: holder.children[0], item: null, itemK: '',
-    queda: 0, ultTiro: -9, team, cls, real: true, passo: 0, fase: 0, x: 0, z: 0, vx: 0, vz: 0, giroV: 0, lean: 0,
+    queda: 0, ultTiro: -9, team, cls, real: true, armaSkin: v && v.armaSkin, passo: 0, fase: 0, x: 0, z: 0, vx: 0, vz: 0, giroV: 0, lean: 0,
     up: 0, lookKey: JSON.stringify(v), mortoAnim: false, noChaoAnt: true, squash: 0, landPeso: 0,
     spine02: bone('spine_02'), spine03: bone('spine_03'), neck: bone('neck_01'), head: bone('Head'),
     clavR: bone('clavicle_r'), clavL: bone('clavicle_l'),
@@ -630,6 +711,10 @@ M3.criarBoneco = function (id, team, cls, look) {
     throwPeso: 0, ultArremesso: -9,
     ...ac, ...eq, coque,
   };
+  // pecinhas presas nos ossos (gola, zíper, bolsos, cinto, cabelo, corrente…): ~40 por boneco, cada uma uma chamada
+  // de desenho e outra de sombra. Sombra só do corpo; e longe (> 30 m) elas saem da camada da câmera (ver animarBoneco).
+  b.detalhes = [];
+  modelo.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; for (let q = o; q; q = q.parent) if (q === holder) return; o.castShadow = false; b.detalhes.push(o); });
   return b;
 };
 // arma na mão: na pose de T a mão direita aponta para -x
@@ -660,6 +745,7 @@ function trocarItemAgora(b, k) {
   if (b.itemK === k) return;
   if (b.item) b.maoGrupo.remove(b.item.userData.piv);
   b.itemK = k; b.item = k ? M3.criarItemMao(k) : null;
+  if (b.item && b.armaSkin && S.ARMAS[k]) M3.pintarArma(b.item, b.armaSkin); // skin escolhida no Cofre
   if (b.item) {
     const A = M3.armaAjuste;
     const piv = new T3.Group();
@@ -977,7 +1063,7 @@ M3.animarBoneco = function (b, p, dt, agora, ehEu, alturaChao) {
   if (b.angCorpo == null) b.angCorpo = p.ang;
   {
     let alvoCorpo = p.ang, taxa = 9;
-    if (mirandoJa || (comArma0 && !correndo)) {
+    if (mirandoJa) {
       // arma na mão / atirando: corpo aponta pra mira (strafe com a arma)
       alvoCorpo = p.ang;
       const gap = Math.abs(wrapPi(p.ang - b.angCorpo));
@@ -985,7 +1071,7 @@ M3.animarBoneco = function (b, p, dt, agora, ehEu, alturaChao) {
       else taxa = mirandoJa ? (gap > 0.12 ? 36 : 24) : 16;
     } else if (!sentado && !caidoE && p.vivo && vel > 0.55) {
       alvoCorpo = angVel;
-      taxa = 10;
+      taxa = 30; // vira para o lado do movimento sem atraso visível
     }
     b.angCorpo += wrapPi(alvoCorpo - b.angCorpo) * Math.min(1, dt * taxa);
   }
@@ -1147,7 +1233,12 @@ M3.animarBoneco = function (b, p, dt, agora, ehEu, alturaChao) {
   // LOD de animação: perto (= combate / colegas) atualiza todo quadro; só longe de verdade pula 1
   // (antes 2–4× além de 30 m → movimento “cortado” ao olhar amigo/inimigo)
   let passoAnim = 1; const cam = window.W3 && W3.camera;
-  if (cam && !ehEu) { const d2 = (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2; passoAnim = d2 > 14400 ? 2 : 1; }
+  if (cam && !ehEu) {
+    const d2 = (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2; passoAnim = d2 > 14400 ? 2 : 1;
+    // longe: detalhes pequenos da roupa somem (camada 1 = a câmera não desenha); o corpo e a arma continuam
+    const longe = d2 > 900;
+    if (b.detalhes && b.longe !== longe) { b.longe = longe; for (const o of b.detalhes) o.layers.set(longe ? 1 : 0); }
+  }
   b.mixDt = (b.mixDt || 0) + dt; b.mixN = ((b.mixN || 0) + 1) % passoAnim;
   if (b.mixN === 0) {
     b.mixer.update(b.mixDt); b.mixDt = 0;

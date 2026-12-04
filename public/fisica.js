@@ -168,6 +168,9 @@ F.criar = function (RAPIER, S, mapa) {
   const ctrl = mundo.createCharacterController(OFF);
   ctrl.setUp({ x: 0, y: 1, z: 0 });
   ctrl.setSlideEnabled(true);
+  // empurrãozinho na normal do contato: sem isso a cápsula "engancha" na emenda entre triângulos do chão plano
+  // (anda 0,7 px num passo em vez de 12 px) e o boneco dá travadas correndo
+  ctrl.setNormalNudgeFactor(0.001);
   ctrl.setMaxSlopeClimbAngle(55 * Math.PI / 180); // sobrados curtos ~37–45°
   ctrl.setMinSlopeSlideAngle(60 * Math.PI / 180);
   ctrl.enableAutostep(0.35, 0.12, false);

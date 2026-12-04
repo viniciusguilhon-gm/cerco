@@ -86,6 +86,7 @@ function tom(freq, dur, vol, saida, tipo = 'sine', freq2, atraso = 0) {
   o.connect(g); g.connect(saida); o.start(t); o.stop(t + dur + 0.05);
 }
 const depois = (ms, f) => setTimeout(f, ms);
+const pendentes = new Map(); // sons em etapas que podem ser cortados (recarga cancelada)
 // ---------------- passos gravados (Kenney Impact Sounds, CC0) ----------------
 const PASSOS = {}, GRUPO_PASSO = { chao: 'concrete', grama: 'grass', terra: 'snow', areia: 'snow', madeira: 'wood' };
 function carregarPassos() {
@@ -178,13 +179,13 @@ function tocar(nome, vol, pos, extra) {
     case 'pouso': { const o = s('passos'); ruido(300, 0.18, V * 0.35, o); tom(80, 0.1, V * 0.2, o, 'sine', 50); break; }
     case 'respira': ruido(1200, 0.45, V * 0.12, s('passos'), 'bandpass', 2, 0.15); break;
     case 'miraIn': case 'miraOut': break; // ADS sem clique de UI
-    case 'recarga': { const o = s('tiros'); tom(900, 0.04, V * 0.5, o, 'square'); ruido(1600, 0.05, V * 0.35, o, 'bandpass', 2); break; } // tirar pente
-    case 'recargaFase': { // 1 = encaixar pente, 2 = destravar ferrolho (sincronizado ao arco da mira)
-      const o = s('tiros'), fase = extra | 0;
-      if (fase === 1) { ruido(1400, 0.07, V * 0.55, o, 'bandpass', 3); tom(720, 0.04, V * 0.45, o, 'square'); }
-      else if (fase === 2) { tom(600, 0.05, V * 0.65, o, 'square'); ruido(2200, 0.05, V * 0.45, o, 'highpass'); }
-      break;
-    }
+    case 'recarga': { // tirar o pente, encaixar o novo, puxar o ferrolho: no tempo da recarga da arma (extra.dur), cancelável (extra.chave)
+      const o = s('tiros'), d = Math.max(0.4, (extra && extra.dur) || 1.2) * 1000, ch = extra && extra.chave; if (ch) AU.pararSom(ch);
+      const ts = [depois(d * 0.08, () => { tom(900, 0.04, V * 0.5, o, 'square'); ruido(1600, 0.05, V * 0.35, o, 'bandpass', 3); }),
+        depois(d * 0.55, () => { ruido(1400, 0.06, V * 0.55, o, 'bandpass', 3); tom(420, 0.04, V * 0.4, o, 'square'); }),
+        depois(d * 0.86, () => { tom(600, 0.05, V * 0.6, o, 'square'); ruido(2200, 0.04, V * 0.4, o, 'highpass'); })];
+      if (ch) pendentes.set(ch, ts); break; }
+    case 'recargaFase': break; // as etapas já tocam dentro de "recarga" (no tempo da arma)
     case 'semBala': tom(2400, 0.03, V * 0.5, s('tiros'), 'square'); break;
     case 'troca': { // troca de arma: pegar/sacar (metal + tecido)
       const o = s('interface');
@@ -195,6 +196,17 @@ function tocar(nome, vol, pos, extra) {
       break;
     }
     case 'hit': tom(1200, 0.05, V * 0.7, s('interface'), 'square', 900); break;
+    case 'pino': { const o = s('efeitos'); tom(2600, 0.03, V * 0.5, o, 'square', 1800); ruido(5000, 0.05, V * 0.3, o, 'highpass', 1, 0.002); tom(1400, 0.04, V * 0.4, o, 'triangle', 0, 0.09); break; }
+    case 'tic': tom(1900, 0.025, V * 0.45, s('interface'), 'square'); break;
+    case 'quiqueParede': tom(1700, 0.05, V * 0.7, s('efeitos'), 'triangle', 900); tom(2600, 0.04, V * 0.35, s('efeitos'), 'square', 0, 0.01); break;
+    case 'zumbidoLongo': { const o = s('efeitos'); tom(3900, 1.2, V * 0.16, o, 'sine', 3700); break; }
+    case 'choque': { const o = s('efeitos'); ruido(4200, 0.25, V * 0.7, o, 'bandpass', 4, 0.003); tom(120, 0.2, V * 0.5, o, 'sawtooth', 60); break; }
+    case 'tranca': { const o = s('efeitos'); tom(300, 0.08, V * 0.7, o, 'square', 140); ruido(900, 0.12, V * 0.6, o, 'bandpass', 2, 0.002); break; }
+    case 'destranca': { const o = s('efeitos'); tom(180, 0.06, V * 0.6, o, 'square', 320); ruido(1300, 0.1, V * 0.5, o, 'bandpass', 2, 0.002); break; }
+    case 'pegar': { const o = s('interface'); ruido(2400, 0.05, V * 0.35, o, 'bandpass', 2); tom(880, 0.05, V * 0.35, o, 'triangle', 0, 0.03); break; }
+    case 'colete': tom(900, 0.05, V * 0.6, s('interface'), 'triangle', 700); ruido(3000, 0.03, V * 0.3, s('interface'), 'highpass'); break;
+    case 'quebraColete': { const o = s('interface'); ruido(2600, 0.16, V * 0.8, o, 'bandpass', 2, 0.005, 900); tom(500, 0.12, V * 0.6, o, 'sawtooth', 220); break; }
+    case 'barreira': { const o = s('efeitos'); ruido(260, 0.22, V * 0.9, o, 'lowpass', 1, 0.01, 120); tom(110, 0.18, V * 0.7, o, 'sine', 70); break; }
     case 'cabeca': tom(1800, 0.07, V * 0.9, s('interface'), 'square', 1400); tom(2400, 0.06, V * 0.6, s('interface'), 'square', 0, 0.04); break;
     case 'dor': { const o = s('efeitos'); tom(160, 0.12, V * 0.8, o, 'sine', 90); ruido(400, 0.1, V * 0.5, o); break; }
     case 'zumbido': ruido(1800, 0.26, V * 0.18, s('tiros'), 'bandpass', 2.2, 0.03, 750); break;
@@ -246,6 +258,7 @@ function tocar(nome, vol, pos, extra) {
   }
 }
 AU.som = (nome, vol = 1, extra) => tocar(nome, vol, null, extra);
+AU.pararSom = ch => { const l = pendentes.get(ch); if (l) { l.forEach(clearTimeout); pendentes.delete(ch); } };
 // x, y em px do servidor; z em px (altura)
 AU.somEm = (nome, x, y, z = 40, vol = 1, extra) => { if (!ac) return; tocar(nome, vol, [x * S.ESC, z * S.ESC, y * S.ESC], extra); };
 // ouvinte = câmera
