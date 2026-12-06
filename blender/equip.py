@@ -730,8 +730,9 @@ def mochila(nivel):
     md = material('tec_mochDet%d' % nivel, cores[nivel][1], 0.85)
     mp = material('plast_preto', '#16181b', 0.5)
     mz = material('metal', '#b8bcc4', 0.3, 0.9)
-    larg, alt, prof = {1: (0.28, 0.36, 0.13), 2: (0.31, 0.48, 0.17), 3: (0.34, 0.5, 0.2)}[nivel]
-    zc = SP3[0].z - 0.02 + (0.03 if nivel > 1 else 0)
+    # mesmo tamanho (pequena) em todos os niveis: so os adereços mudam
+    larg, alt, prof = 0.27, 0.34, 0.12
+    zc = SP3[0].z - 0.02
     h = TREE.ray_cast(Vector((0, 0.6, zc)), Vector((0, -1, 0)), 1.0)
     costas = h[0].y if h[0] is not None else 0.12
     y0 = costas + 0.045  # deixa folga para o colete
@@ -757,16 +758,16 @@ def mochila(nivel):
     partes.append(caixa('puxador', Vector((0.05, y0 + prof + 0.045, zc - alt * 0.04)), X, Y, Z, (0.008, 0.006, 0.03), mz, 0.002))
     if nivel >= 2:
         # tampa de cima e garrafinha do lado
-        partes.append(bloco('mochTampa', Vector((0, y0 + prof / 2 + 0.01, zc + alt / 2 + 0.01)), (larg * 0.96, prof * 1.05, 0.06), md, 0.025))
+        partes.append(bloco('mochTampa', Vector((0, y0 + prof / 2 + 0.008, zc + alt / 2 - 0.018)), (larg * 0.98, prof * 1.06, 0.05), md, 0.02))
         for s in (-1, 1):
-            partes.append(bloco('mochLado', Vector((s * (larg / 2 + 0.02), y0 + prof * 0.55, zc - alt * 0.22)), (0.045, prof * 0.7, alt * 0.4), md, 0.015))
+            partes.append(bloco('mochLado', Vector((s * (larg / 2 + 0.012), y0 + prof * 0.55, zc - alt * 0.24)), (0.03, prof * 0.6, alt * 0.34), md, 0.01))
             # fitas de compressao
             for dz in (-0.08, 0.1):
                 partes.append(caixa('compr', Vector((s * (larg / 2 + 0.001), y0 + prof / 2, zc + dz)), Y, X * s, Z, (prof * 0.9, 0.006, 0.022), mp, 0.002))
     if nivel == 3:
         # painel MOLLE e cinto de quadril
         for k in range(4):
-            partes.append(caixa('molle', Vector((0, y0 + prof + 0.004, zc + alt * 0.12 + k * 0.035)), X, Y, Z, (larg * 0.8, 0.005, 0.018), mp, 0.0015))
+            partes.append(caixa('molle', Vector((0, y0 + prof + 0.004, zc + alt * 0.1 + k * 0.03)), X, Y, Z, (larg * 0.8, 0.005, 0.016), mp, 0.0015))
         zq = PEL.z + 0.05
         partes.append(casca_solida(faixa_tronco('quadril', zq, zq + 0.05, 0.03, md, nv=2), 0.01, 1, 0.003))
         p, n = na_frente(zq + 0.025, 0, 0.04)

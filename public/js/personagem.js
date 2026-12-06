@@ -33,7 +33,7 @@ M3.carregarPersonagens = function () {
     eq('plateCarrier', 'plate_carrier.glb'),
     eq('armourVest', 'armour_vest.glb'),
     // peças modeladas no Blender (blender/equip.py); o ?v= força o navegador a baixar a versão nova
-    ...['masculino', 'feminino'].map(k => loader.loadAsync(DIR_EQ + 'equip_' + k + '.glb?v=3').then(g => { base['equip_' + k] = g.scene; }).catch(e => console.warn('peças do Blender não carregaram', e))),
+    ...['masculino', 'feminino'].map(k => loader.loadAsync(DIR_EQ + 'equip_' + k + '.glb?v=4').then(g => { base['equip_' + k] = g.scene; }).catch(e => console.warn('peças do Blender não carregaram', e))),
     ...['Hair_SimpleParted', 'Hair_Buzzed', 'Hair_BuzzedFemale', 'Hair_Long', 'Hair_Buns', 'Hair_Beard'].map(cabelo),
     loader.loadAsync(DIR + 'animacoes.glb').then(g => { clips = {}; for (const c of g.animations) clips[c.name] = c; }),
   ]).then(() => { pronto = true; M3.real = true; }).catch(e => { console.warn('Bonecos realistas não carregaram, usando os simples.', e); });
