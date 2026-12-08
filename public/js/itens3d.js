@@ -128,6 +128,38 @@ M3.criarArma = function (id) {
   g.userData.recoilBase = { z: 0, rx: 0, ry: 0 };
   return g;
 };
+// junta as peças do item que usam o mesmo material num mesh só (armas e itens são desenhados inteiros, sem partes que
+// se mexem): cada arma tinha 10 a 20 peças, e com bonecos armados e loot no chão isso passava de 100 draw calls (fora a
+// sombra). A geometria juntada fica guardada por item e material: todas as cópias do mesmo item dividem a mesma.
+const geoJunta = {};
+function juntarPecas(g, id) {
+  g.updateMatrixWorld(true);
+  const inv = new T3.Matrix4().copy(g.matrixWorld).invert(), porMat = new Map();
+  g.traverse(o => { if (o.isMesh && o.visible && !Array.isArray(o.material) && !o.material.transparent) { if (!porMat.has(o.material)) porMat.set(o.material, []); porMat.get(o.material).push(o); } });
+  let i = 0;
+  for (const [m, lista] of porMat) {
+    const k = id + '|' + (i++);
+    if (lista.length < 2) continue;
+    let geom = geoJunta[k];
+    if (!geom) {
+      try {
+        geom = T3.BufferGeometryUtils.mergeGeometries(lista.map(o => {
+          const g0 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+          for (const n of Object.keys(g0.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g0.deleteAttribute(n);
+          if (!g0.attributes.uv) g0.setAttribute('uv', new T3.BufferAttribute(new Float32Array(g0.attributes.position.count * 2), 2));
+          return g0.applyMatrix4(new T3.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+        }), false);
+      } catch (e) { geom = null; }
+      if (!geom) continue;
+      geoJunta[k] = geom;
+    }
+    const jm = new T3.Mesh(geom, m); jm.castShadow = lista.some(o => o.castShadow); g.add(jm);
+    for (const o of lista) o.parent.remove(o);
+  }
+  return g;
+}
+const criarArmaPecas = M3.criarArma;
+M3.criarArma = id => juntarPecas(criarArmaPecas(id), id);
 /** Impulso no modelo 3D da arma (eixo local: recuo Z, pitch cima, yaw lateral). */
 M3.impulsarArma = function (g, perfil, mul = 1) {
   if (!g || !g.userData) return;
@@ -161,6 +193,9 @@ M3.atualizarRecoilArma = function (g, dt, perfil) {
 };
 M3.criarItemMao = function (id) {
   if (S.ARMAS[id]) return M3.criarArma(id);
+  return juntarPecas(criarItemPecas(id), 'item:' + id);
+};
+function criarItemPecas(id) {
   const m = mats(), g = novo();
   if (id === 'kit') {
     // maleta de primeiros socorros: vermelha, cruz branca dos dois lados, zíper e alça

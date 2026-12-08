@@ -8,6 +8,34 @@ const scene = W3.scene;
 const ARR = (a, b, t) => { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return a + d * t; };
 
 // ---------- modelos ----------
+// junta as peças paradas de cada parte que se mexe (corpo, cabeça, garra, perna) num mesh só, com a cor de cada peça
+// nos vértices. Antes cada bicho tinha ~30 peças (e cada uma era desenhada de novo na sombra): uns 8 caranguejos e
+// 4 porcos na tela davam mais de 600 draw calls. Peças de aspereza parecida (passos de 0,2) dividem o mesmo material.
+// A geometria pronta fica guardada por chave: todos os bichos iguais usam a mesma.
+const GF = {};
+function fundir(pai, chave, excluir = [], sombra = true) {
+  pai.updateMatrixWorld(true);
+  const inv = new T3.Matrix4().copy(pai.matrixWorld).invert(), grupos = new Map(), pecas = [];
+  const visitar = o => { for (const f of o.children) { if (excluir.includes(f)) continue; if (f.isMesh) pecas.push(f); else visitar(f); } };
+  visitar(pai);
+  for (const o of pecas) { const k = Math.round(o.material.roughness * 5) / 5; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(o); }
+  for (const [k, lista] of grupos) {
+    const ck = chave + '|' + k;
+    const geom = GF[ck] || (GF[ck] = T3.BufferGeometryUtils.mergeGeometries(lista.map(o => {
+      const g0 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      for (const n of Object.keys(g0.attributes)) if (n !== 'position' && n !== 'normal') g0.deleteAttribute(n);
+      g0.applyMatrix4(new T3.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      const c = o.material.color, cor = new Float32Array(g0.attributes.position.count * 3);
+      for (let i = 0; i < cor.length; i += 3) { cor[i] = c.r; cor[i + 1] = c.g; cor[i + 2] = c.b; }
+      g0.setAttribute('color', new T3.BufferAttribute(cor, 3));
+      return g0;
+    }), false));
+    const rough = Math.round(lista.reduce((t, o) => t + o.material.roughness, 0) / lista.length * 100) / 100;
+    const m = new T3.Mesh(geom, mat('animalVC' + rough, { color: 0xffffff, vertexColors: true, roughness: rough }));
+    m.castShadow = sombra; m.receiveShadow = lista.some(o => o.receiveShadow); pai.add(m);
+    for (const o of lista) o.parent.remove(o);
+  }
+}
 function criarCaranguejo() {
   const g = new T3.Group(), corpo = new T3.Group(); g.add(corpo);
   const casco = mat('crCasco', { color: 0xd8472a, roughness: 0.55 }), escuro = mat('crEscuro', { color: 0x9c2a16, roughness: 0.6 }), claro = mat('crClaro', { color: 0xf0b48a, roughness: 0.7 });
@@ -38,6 +66,9 @@ function criarCaranguejo() {
     const pe = add(p, geo('crPe', () => new T3.CylinderGeometry(0.006, 0.008, 0.14, 5)), escuro, 0, -0.045, s * 0.15); pe.rotation.x = s * 0.25;
     p.userData = { s, i }; pernas.push(p);
   }
+  fundir(corpo, 'crCorpo', [...garras, ...pernas]);
+  garras.forEach((gr, i) => fundir(gr, 'crGarra' + i));
+  pernas.forEach(p => fundir(p, 'crPerna' + p.userData.s + p.userData.i, [], false)); // perninha de 1 cm: a sombra não aparece
   return { g, corpo, garras, pernas, alt: 0.16 };
 }
 
@@ -71,6 +102,10 @@ function criarPorco() {
     add(p, geo('pcCasco', () => new T3.CylinderGeometry(0.045, 0.05, 0.07, 7)), peloEsc, 0, -0.39, 0);
     pernas.push(p);
   }
+  // os olhos ficam soltos: trocam de material quando o porco fica bravo
+  fundir(corpo, 'pcCorpo', [cabeca, ...pernas]);
+  fundir(cabeca, 'pcCabeca', olhos);
+  pernas.forEach((p, i) => fundir(p, 'pcPerna' + i));
   return { g, corpo, cabeca, pernas, olhos, olhoM, alt: 1.15 };
 }
 
@@ -171,6 +206,8 @@ W3.atualizarAnimais = function (Sn, dt, tempo) {
     posicionar(a, a.x, a.y, agua);
     a.g.rotation.y = -a.ang + (a.tp === 0 ? Math.PI / 2 : 0);               // caranguejo anda de lado: o corpo fica atravessado
     if (agua) a.g.position.y += Math.sin(tempo * 3 + a.semente) * 0.015;
+    // caranguejo longe (mais de 25 m): as perninhas de 1 cm dão menos de 1 pixel; esconde e economiza 8 draw calls
+    if (a.tp === 0) { const c = W3.camera.position, pv = (a.g.position.x - c.x) ** 2 + (a.g.position.z - c.z) ** 2 < 625; if (pv !== a.pernasVis) { a.pernasVis = pv; for (const p of a.pernas) p.visible = pv; } }
     animar(a, dt, tempo, a.vel);
     mostrarHumor(a, humor || 0, tempo);
     a.barra.visible = pct < 100; if (pct < 100) { a.barra.userData.cheio.scale.x = Math.max(0.02, pct / 100); a.barra.quaternion.copy(W3.camera.quaternion); a.barra.quaternion.premultiply(a.g.quaternion.clone().invert()); }

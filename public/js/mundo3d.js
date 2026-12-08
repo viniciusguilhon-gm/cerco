@@ -696,19 +696,27 @@ function construirParedes() {
     const k2 = alto2(x, y) ? k + '#2' : k;
     if (s === 5) add(janelas, k2, [x, y, parede(x - 1, y) && parede(x + 1, y)]); else add(tipos, k2, [x, y]);
   }
-  const d = new T3.Object3D();
-  const instanciar = (geom, material, lista, f, sombra = true) => {
+  const d = new T3.Object3D(), BRANCO = new T3.Color(1, 1, 1);
+  // corIdx: posição da cor em cada item da lista (paredes que só mudam de cor dividem um InstancedMesh)
+  const instanciar = (geom, material, lista, f, sombra = true, corIdx = -1) => {
     const im = new T3.InstancedMesh(geom, material, lista.length);
-    lista.forEach((v, i) => { f(d, v); d.updateMatrix(); im.setMatrixAt(i, d.matrix); });
+    lista.forEach((v, i) => { f(d, v); d.updateMatrix(); im.setMatrixAt(i, d.matrix); if (corIdx >= 0) im.setColorAt(i, v[corIdx] || BRANCO); });
     im.castShadow = sombra; im.receiveShadow = true; im.computeBoundingSphere(); scene.add(im); return im;
   };
-  const tampa = mat('tampa', { color: 0x8d8a83, roughness: 0.8 });
-  for (const [k2, lista] of Object.entries(tipos)) {
-    const k = k2.split('#')[0], dois = k2.endsWith('#2');
-    const alt = (k === 'borda' ? W3.ALT.borda : k === 'banco' ? W3.ALT.banco : k === 'galpao' ? W3.ALT.galpao : W3.ALT.casa) * (dois ? 2 : 1);
-    const im = instanciar(geo('parede' + alt, () => { const g = new T3.BoxGeometry(TM, alt, TM); return g; }), materialDe(k), lista, (o, [x, y]) => { o.position.set((x + 0.5) * TM, alt / 2, (y + 0.5) * TM); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); });
+  // com textura de foto, o reboco das casas (16 cores), o banco e a estação usam a mesma textura e só mudam de cor;
+  // o mesmo vale para o concreto da borda, dos muros e das bases. Cada cor era um InstancedMesh (e outro para a
+  // tampa de cima): ~90 draw calls a mais, fora a sombra. Agora é 1 por textura e altura, com a cor em cada instância
+  // (material branco x cor da instância = a mesma cor de antes).
+  const familia = k => !W3.realista() ? null : (k.startsWith('reboco') || k === 'banco' || k === 'estacao') ? 'painted_plaster_wall' : (k === 'borda' || k.startsWith('muro') || k.startsWith('base')) ? 'concrete_wall_008' : null;
+  const matFam = {}, matDe = k => { const f = familia(k); return f ? (matFam[f] || (matFam[f] = matPbr(f, { color: 0xffffff }))) : materialDe(k); };
+  const corFam = k => familia(k) ? materialDe(k).color : null;
+  const juntar = (fonte, altDe) => { const gr = {}; for (const [k2, lista] of Object.entries(fonte)) { const k = k2.split('#')[0], dois = k2.endsWith('#2'), alt = altDe(k), ch = (familia(k) || k) + '|' + alt + (dois ? '#2' : ''); const e = gr[ch] || (gr[ch] = { k, dois, alt, itens: [] }); const cor = corFam(k); for (const v of lista) e.itens.push([...v, cor]); } return Object.values(gr); };
+  const tampa = mat('tampa', { color: 0x8d8a83, roughness: 0.8 }), tampas = [];
+  for (const { k, dois, alt: alt1, itens } of juntar(tipos, k => k === 'borda' ? W3.ALT.borda : k === 'banco' ? W3.ALT.banco : k === 'galpao' ? W3.ALT.galpao : W3.ALT.casa)) {
+    const alt = alt1 * (dois ? 2 : 1);
+    const im = instanciar(geo('parede' + alt, () => { const g = new T3.BoxGeometry(TM, alt, TM); return g; }), matDe(k), itens, (o, [x, y]) => { o.position.set((x + 0.5) * TM, alt / 2, (y + 0.5) * TM); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); }, true, 2);
     solidos.push(im);
-    instanciar(geo('tampa', () => new T3.BoxGeometry(TM + 0.08, 0.12, TM + 0.08)), tampa, lista, (o, [x, y]) => o.position.set((x + 0.5) * TM, alt + 0.06, (y + 0.5) * TM));
+    for (const [x, y] of itens) tampas.push([x, y, alt]);
   }
   // janelas: parede embaixo (até 1 m), parede em cima (de 2,1 m), moldura branca e vidro
   const vidro = new T3.MeshPhysicalMaterial({ color: 0x9fb7c9, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.32, envMapIntensity: 1.6, emissive: 0xffc775, emissiveIntensity: 0, depthWrite: false, side: T3.DoubleSide });
@@ -717,18 +725,17 @@ function construirParedes() {
   const todas = [];
   // vão da janela (m): o mesmo da física e da bala (S.JANELA)
   const j0 = S.JANELA[0] * S.ESC, j1 = S.JANELA[1] * S.ESC, jc = (j0 + j1) / 2, jh = j1 - j0;
-  for (const [k2, lista] of Object.entries(janelas)) {
-    const k = k2.split('#')[0], dois = k2.endsWith('#2');
-    const alt = k === 'banco' ? W3.ALT.banco : W3.ALT.casa;
+  for (const { k, dois, alt, itens: lista } of juntar(janelas, k => k === 'banco' ? W3.ALT.banco : W3.ALT.casa)) {
     for (let andar = 0; andar < (dois ? 2 : 1); andar++) {
       const off = andar * alt;
-      const im1 = instanciar(geo('janBaixo' + j0, () => new T3.BoxGeometry(TM, j0, TM)), materialDe(k), lista, (o, [x, y]) => o.position.set((x + 0.5) * TM, off + j0 / 2, (y + 0.5) * TM)); solidos.push(im1);
+      const im1 = instanciar(geo('janBaixo' + j0, () => new T3.BoxGeometry(TM, j0, TM)), matDe(k), lista, (o, [x, y]) => o.position.set((x + 0.5) * TM, off + j0 / 2, (y + 0.5) * TM), true, 3); solidos.push(im1);
       const hc = alt - j1;
-      const im2 = instanciar(geo('janCima' + alt, () => new T3.BoxGeometry(TM, hc, TM)), materialDe(k), lista, (o, [x, y]) => o.position.set((x + 0.5) * TM, off + j1 + hc / 2, (y + 0.5) * TM)); solidos.push(im2);
+      const im2 = instanciar(geo('janCima' + alt, () => new T3.BoxGeometry(TM, hc, TM)), matDe(k), lista, (o, [x, y]) => o.position.set((x + 0.5) * TM, off + j1 + hc / 2, (y + 0.5) * TM), true, 3); solidos.push(im2);
       todas.push(...lista.map(([x, y, h]) => [x, y, h, off]));
     }
-    instanciar(geo('tampa', () => new T3.BoxGeometry(TM + 0.08, 0.12, TM + 0.08)), tampa, lista, (o, [x, y]) => o.position.set((x + 0.5) * TM, alt * (dois ? 2 : 1) + 0.06, (y + 0.5) * TM));
+    for (const [x, y] of lista) tampas.push([x, y, alt * (dois ? 2 : 1)]);
   }
+  if (tampas.length) instanciar(geo('tampa', () => new T3.BoxGeometry(TM + 0.08, 0.12, TM + 0.08)), tampa, tampas, (o, [x, y, alt]) => o.position.set((x + 0.5) * TM, alt + 0.06, (y + 0.5) * TM));
   if (todas.length) {
     const rot = (o, [x, y, horiz, off]) => { o.position.set((x + 0.5) * TM, jc + (off || 0), (y + 0.5) * TM); o.rotation.set(0, horiz ? 0 : Math.PI / 2, 0); };
     const fechadas = todas.filter(([x, y]) => !S.janelaAberta(y * W + x)); // janela aberta: sem vidro nem travessa no meio
@@ -1182,7 +1189,11 @@ function construirEspeciais() {
   const mGrade = mat('grade', { color: 0x2b2e33, roughness: 0.35, metalness: 0.85 });
   W3.grades = [0, 1].map(tm => {
     const g = new T3.Group(); g.userData.naoMesclar = true;
-    for (const i of S.CELAS[tm].grade) { const x = (i % W + 0.5) * TM, z = (Math.floor(i / W) + 0.5) * TM; for (let k = -2; k <= 2; k++) { const b = new T3.Mesh(geo('barra', () => new T3.CylinderGeometry(0.03, 0.03, 2.4, 8)), mGrade); b.position.set(x, 1.2, z + k * 0.22); b.castShadow = true; g.add(b); } for (const y of [0.3, 1.2, 2.3]) { const h = new T3.Mesh(geo('travessa', () => new T3.BoxGeometry(0.06, 0.06, TM)), mGrade); h.position.set(x, y, z); g.add(h); } }
+    // barras (com sombra) e travessas (sem) juntadas: a grade sobe inteira, nenhuma peça se mexe sozinha
+    const barras = [], travessas = [], gB = geo('barra', () => new T3.CylinderGeometry(0.03, 0.03, 2.4, 8)), gT = geo('travessa', () => new T3.BoxGeometry(0.06, 0.06, TM));
+    for (const i of S.CELAS[tm].grade) { const x = (i % W + 0.5) * TM, z = (Math.floor(i / W) + 0.5) * TM; for (let k = -2; k <= 2; k++) barras.push(gB.clone().translate(x, 1.2, z + k * 0.22)); for (const y of [0.3, 1.2, 2.3]) travessas.push(gT.clone().translate(x, y, z)); }
+    if (barras.length) { const b = new T3.Mesh(T3.BufferGeometryUtils.mergeGeometries(barras, false), mGrade); b.castShadow = true; g.add(b); }
+    if (travessas.length) g.add(new T3.Mesh(T3.BufferGeometryUtils.mergeGeometries(travessas, false), mGrade));
     scene.add(g); return g;
   });
   W3.grade = (tm, aberta, dt) => { const g = W3.grades[tm]; if (!g) return; g.position.y += ((aberta ? 2.3 : 0) - g.position.y) * Math.min(1, dt * 4); };
@@ -1766,7 +1777,7 @@ function mesclarNovos(ini) {
   }
 }
 function montanhas() {
-  const g = new T3.Group(), r = rng(7), mv = new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  const g = new T3.Group(), r = rng(7), mv = new T3.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), morros = [];
   for (let k = 0; k < 46; k++) {
     const a = k / 46 * Math.PI * 2 + r() * 0.08, rx = AX / 2 + 45 + r() * 60, rz = AZ / 2 + 45 + r() * 60;
     // morro: mata escura, capim seco no alto e rocha onde é íngreme
@@ -1777,8 +1788,11 @@ function montanhas() {
     const nr = geo2.attributes.normal, cores = [], cg = new T3.Color(), grama = new T3.Color(0x3f4d2a), gramaClara = new T3.Color(0x6b6a42), rocha = new T3.Color(0x76726a);
     for (let i = 0; i < ps.count; i++) { const ingreme = 1 - nr.getY(i), alto = ps.getY(i) / alt; cg.copy(grama).lerp(gramaClara, alto * 0.6).lerp(rocha, Math.max(0, Math.min(1, (ingreme - 0.35) * 2.5))); cores.push(cg.r, cg.g, cg.b); }
     geo2.setAttribute('color', new T3.Float32BufferAttribute(cores, 3));
-    const m = new T3.Mesh(geo2, mv); m.position.set(CX + Math.cos(a) * rx, -2, CZ + Math.sin(a) * rz); m.rotation.y = r() * 6; g.add(m);
+    const m = new T3.Object3D(); m.position.set(CX + Math.cos(a) * rx, -2, CZ + Math.sin(a) * rz); m.rotation.y = r() * 6; m.updateMatrix();
+    morros.push(geo2.applyMatrix4(m.matrix));
   }
+  // os 46 morros viram um mesh só (era 1 draw call por morro); ficam em volta da cidade, quase sempre na tela
+  const m = new T3.Mesh(T3.BufferGeometryUtils.mergeGeometries(morros, false), mv); m.frustumCulled = false; g.add(m);
   g.userData.naoMesclar = true; scene.add(g);
 }
 function montarCidade2() {

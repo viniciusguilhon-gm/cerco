@@ -465,10 +465,10 @@ function aceitarWS(req, sock) {
   sock.on('close', fechar); sock.on('error', fechar);
 }
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.ogg': 'audio/ogg', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.ogg': 'audio/ogg', '.json': 'application/json', '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 // arquivos ficam na memória (e compactados quando é texto/modelo); o navegador guarda imagens, modelos e sons
 const zlib = require('zlib'), cacheArq = new Map();
-const COMPACTA = new Set(['.html', '.js', '.mjs', '.css', '.gltf', '.bin', '.json', '.txt', '.svg', '.glb']), GUARDA = new Set(['.png', '.jpg', '.glb', '.gltf', '.bin', '.ogg', '.mjs']);
+const COMPACTA = new Set(['.html', '.js', '.mjs', '.css', '.gltf', '.bin', '.json', '.txt', '.svg', '.glb']), GUARDA = new Set(['.png', '.jpg', '.webp', '.glb', '.gltf', '.bin', '.ogg', '.mjs']);
 // compacta em segundo plano (zlib.gzip usa as threads do libuv): gzipSync parava o servidor inteiro, e numa
 // CPU fraca (plano grátis do Render, 0,1 CPU) o carro de 11 MB congelava as partidas por vários segundos.
 // Pedidos do mesmo arquivo enquanto ele compacta esperam juntos (compacta uma vez só).
@@ -484,7 +484,13 @@ function lerArq(f, cb) {
       if (e2) return fim(e2);
       const ext = path.extname(f), item = { data, mtime: st.mtimeMs, etag: '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"', ext };
       if (!COMPACTA.has(ext) || data.length <= 1024) return fim(null, item);
-      zlib.gzip(data, { level: 6 }, (er, gz) => { item.gz = !er && gz.length <= data.length * 0.9 ? gz : null; fim(null, item); });
+      // gzip para todos e brotli (uns 15% menor nos arquivos grandes: física, animações, equipamentos) para quem aceita.
+      // Brotli no nível 5: quase o tamanho do nível 9 gastando um quarto da CPU (o servidor grátis tem pouca CPU).
+      zlib.gzip(data, { level: 6 }, (er, gz) => {
+        item.gz = !er && gz.length <= data.length * 0.9 ? gz : null;
+        if (!item.gz) return fim(null, item);
+        zlib.brotliCompress(data, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: data.length } }, (eb, br) => { item.br = !eb && br.length < item.gz.length ? br : null; fim(null, item); });
+      });
     });
   });
 }
@@ -502,7 +508,9 @@ const servidor = http.createServer((req, res) => {
     if (err) { res.writeHead(404); res.end('Não encontrado'); return; }
     const cab = { 'Content-Type': MIME[it.ext] || 'application/octet-stream', 'ETag': it.etag, 'Cache-Control': GUARDA.has(it.ext) ? 'max-age=604800' : 'no-cache', 'Vary': 'Accept-Encoding' };
     if (req.headers['if-none-match'] === it.etag) { res.writeHead(304, cab); res.end(); return; }
-    if (it.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { cab['Content-Encoding'] = 'gzip'; res.writeHead(200, cab); res.end(it.gz); return; }
+    const ae = req.headers['accept-encoding'] || '';
+    if (it.br && /\bbr\b/.test(ae)) { cab['Content-Encoding'] = 'br'; res.writeHead(200, cab); res.end(it.br); return; }
+    if (it.gz && /\bgzip\b/.test(ae)) { cab['Content-Encoding'] = 'gzip'; res.writeHead(200, cab); res.end(it.gz); return; }
     res.writeHead(200, cab); res.end(it.data);
   });
 });

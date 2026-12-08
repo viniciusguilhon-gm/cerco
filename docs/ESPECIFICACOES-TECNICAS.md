@@ -167,7 +167,8 @@ nuvem de granada de fumaça (18 esferas por nuvem), explosões, marcas no chão,
 | **Qualidade automática** | baixa sozinha se o FPS cair (espera 40 s antes de mexer de novo) |
 | Limite de FPS | 60 / 120 / 144 (padrão) / 240 / ilimitado |
 | HUD com "dirty flags" | só mexe no HTML quando o valor muda |
-| Arquivos com gzip + ETag + cache de 7 dias | `server.js` |
+| Arquivos com brotli/gzip + ETag + cache de 7 dias | `server.js` |
+| Peças paradas juntadas (bichos, armas, itens, paredes por textura com cor por instância, morros) | `animais3d.js`, `itens3d.js`, `mundo3d.js` |
 
 Medido (1600 × 900, qualidade média, antes da direção realista): **~10–12,6 ms por quadro** (~80–100 FPS).
 A direção realista (mais capim, árvores com folhas) pesa mais; ainda não foi medida.
@@ -244,7 +245,7 @@ A direção realista (mais capim, árvores com folhas) pesa mais; ainda não foi
 | `public/modelos/personagens` | ~96 MB | Quaternius Superhero + animações; extras Kenney/Grab3D |
 | `public/modelos/equip` | ~3 MB | Quaternius SWAT, Soldado, Armor Metal/Couro/Ouro (CC0) — colete/capacete/corpos táticos |
 | `public/modelos/real` | ~58 MB+ | Poly Haven (CC0) — banco, barril, carro coberto, hidrante, arbustos, caixa, galão, caixa médica, banco modular; CarConcept (CC BY 4.0) |
-| `public/texturas` | ~25 MB | Poly Haven (CC0): grama, asfalto, concreto, calçada, metal, telha metálica, tijolo, reboco, telha, madeira, casca, terra/folhas |
+| `public/texturas` | ~6 MB | Poly Haven (CC0): grama, asfalto, concreto, calçada, metal, telha metálica, tijolo, reboco, telha, madeira, casca, terra/folhas |
 | `public/modelos/cars` | ~5 MB | Quaternius Ultimate Cars (padrão) + Kenney (LOD/van) CC0 |
 | `public/sons` | passos + UI + tiros | Kenney (passos/UI) + Free Firearm Sound Library (tiros, CC0) |
 | `public/lib/three.min.js` | 849 KB | three.js r186 (MIT) |
@@ -256,6 +257,11 @@ Fontes grátis leves para novos assets (CC0, GLB 1K, OGG): [ASSETS-GRATIS.md](AS
 texturas regravadas (rugosidade e objetos pequenos em 512/256 px), `animacoes.glb` só com as 21 animações usadas,
 `CarConcept.glb` sem as 58 peças escondidas (motor, interior, freios) e com imagens encolhidas.
 **1ª visita de um jogador: 34,2 MB → 11,7 MB** (comprimido). A física (Rapier) começa a baixar ainda no lobby.
+
+**Otimização (07/12/2026)** — a mesma ferramenta passou a cobrir as texturas e objetos de foto que entraram depois
+(concreto, zinco, chapa, hidrante, galão, caixa médica, banco modular, arbustos), tira a versão "aged" do hidrante e os
+canais de UV/cor sem uso dos equipamentos (`node ferramentas/otimizar-assets.js hidrante equip` roda só essas etapas,
+sem ffmpeg). O servidor manda brotli para quem aceita. **Página até a partida: 42,4 MB → 20,9 MB** (comprimido).
 
 ---
 
