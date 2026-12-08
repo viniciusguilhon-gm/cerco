@@ -17,6 +17,25 @@ let qualidade = (J.cfg && J.cfg.qualidade) || 'media';
 W3.qualidade = () => qualidade;
 
 // ---------------- renderizador ----------------
+// Luzes pontuais num laço de verdade, em vez de desenrolado. A cena tem 10 PointLights fixas (postes, clarão de tiro,
+// efeitos: o número não pode mudar sem recompilar tudo), e o three.js copia o cálculo de cada uma dentro de TODO shader
+// iluminado: ~60% do tempo de "Preparando a placa de vídeo" era compilar essas cópias. Nenhuma delas faz sombra, então
+// o laço pode ser normal (a mesma conta, o mesmo resultado). Se um dia uma luz pontual fizer sombra, vale o original.
+{
+  const ck = T3.ShaderChunk, orig = ck.lights_fragment_begin.split('\r\n').join('\n');
+  const ini = orig.indexOf('#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'), fim = orig.indexOf('#pragma unroll_loop_end', ini);
+  if (ini >= 0 && fim > ini && orig.indexOf('getPointLightInfo( pointLight, geometryPosition, directLight );', ini) < fim) {
+    const laco = `#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct ) && !( defined( USE_SHADOWMAP ) && NUM_POINT_LIGHT_SHADOWS > 0 )
+	PointLight pointLight;
+	for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+		pointLight = pointLights[ i ];
+		getPointLightInfo( pointLight, geometryPosition, directLight );
+		RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+	}
+#elif`;
+    ck.lights_fragment_begin = orig.slice(0, ini) + laco + orig.slice(ini + 3);
+  } else console.warn('three.js mudou: luzes pontuais continuam desenroladas');
+}
 const renderer = new T3.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.outputColorSpace = T3.SRGBColorSpace;
 renderer.toneMapping = T3.ACESFilmicToneMapping;
